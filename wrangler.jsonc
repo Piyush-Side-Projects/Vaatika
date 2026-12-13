@@ -17,13 +17,14 @@
     // The API must reach the Worker instead of the single-page-app fallback.
     "run_worker_first": ["/api/*"],
   },
-  // No ids on purpose: `wrangler deploy` creates the database and bucket on the first
-  // deploy (automatic provisioning) and links them to this Worker from then on.
+  // The D1 database was created in the dashboard. The R2 bucket has no id: `wrangler
+  // deploy` creates it on the first deploy (automatic provisioning) if it is missing.
   // The Worker applies ./migrations itself on its first request.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "vaatika",
+      "database_id": "c8725c45-5188-4913-82eb-20f80fdad7ea",
       "migrations_dir": "migrations",
     },
   ],

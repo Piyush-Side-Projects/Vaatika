@@ -56,7 +56,7 @@ photos in R2. There is no other account or service.
 
 ### One-time setup
 
-1. Cloudflare dashboard, **Storage & databases > D1 > Create database**, name `vaatika`. Put its Database ID in
+1. Done: the D1 database `vaatika` exists and its ID is in `wrangler.jsonc`. For a new account: **Storage & databases > D1 > Create database**, name `vaatika`, and put its Database ID in
    `wrangler.jsonc` as `database_id`. (Wrangler can also create it on deploy through automatic provisioning, but the
    default Workers Builds token has no D1 permission, so creating it once by hand is the reliable path.)
 2. **R2**: enable R2 on the account once (R2 > Overview). The `vaatika-photos` bucket is created on the next deploy, or
