@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, BookOpen, Camera, Pencil, Plus, Search, Sprout } from 'lucide-react';
+import { Archive, ArchiveRestore, BookOpen, Camera, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
 import { errorText, today, uid, type Garden, type Plant } from '../model';
 import { tasks } from '../care-engine';
-import { observe } from '../garden-tools';
+import { deletePlant, observe } from '../garden-tools';
 import { catalogById } from '../data/catalog';
 import { PlantAvatar } from '../ui/PlantAvatar';
 import { ActivityIcon, actClass, activityIcon, activityLabel, ACTIVITIES } from '../ui/icons';
 import { age, longDate, relativeDay, shortDate } from '../ui/format';
 import { Dialog } from '../ui/Dialog';
+import { SearchInput } from '../ui/SearchInput';
 import { PlantFormDialog } from './PlantForm';
 import type { CareRequest } from './CareDialog';
 import type { GardenStore } from '../data/store';
@@ -43,8 +44,16 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
       (!zone || p.zoneId === zone) &&
       [p.name, p.species, p.variety].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
-  const selected =
-    g.plants.find((p) => p.id === selectedId) || (window.innerWidth > 980 ? list[0] : undefined);
+  const wide = window.innerWidth > 980;
+  // Only show a plant that is in the list as filtered, so an archived or deleted plant
+  // never lingers in the detail pane.
+  const selected = list.find((p) => p.id === selectedId) || (wide ? list[0] : undefined);
+  /** After a plant leaves the list, move to its neighbour (or back to the list on small screens). */
+  const removed = (id: string) => {
+    const i = list.findIndex((p) => p.id === id);
+    const next = list[i + 1] || list[i - 1];
+    select(wide ? next?.id : undefined);
+  };
 
   return (
     <>
@@ -75,21 +84,16 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
       ) : (
         <div className="plants-layout">
           <div>
-            <div className="toolbar">
-              <div style={{ position: 'relative', flex: '1 1 100%' }}>
-                <Search
-                  size={17}
-                  aria-hidden="true"
-                  style={{ position: 'absolute', left: 12, top: 12, color: 'var(--ink-3)' }}
-                />
+            <div className="filter-bar filter-bar-stacked">
+              <SearchInput>
                 <input
+                  type="search"
                   aria-label="Search plants"
                   placeholder="Search plants"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  style={{ paddingLeft: 36 }}
                 />
-              </div>
+              </SearchInput>
               <select aria-label="Filter by spot" value={zone} onChange={(e) => setZone(e.target.value)}>
                 <option value="">All spots</option>
                 {g.zones.map((z) => (
@@ -98,8 +102,8 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
                   </option>
                 ))}
               </select>
-              <label className="check" style={{ fontSize: 14 }}>
-                <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />{' '}
+              <label className="toggle-chip">
+                <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
                 Archived
               </label>
             </div>
@@ -139,7 +143,9 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
                   </button>
                 );
               })}
-              {!list.length && <p className="muted">No plants match.</p>}
+              {!list.length && (
+                <p className="muted list-empty">{archived ? 'No archived plants.' : 'No plants match.'}</p>
+              )}
             </div>
           </div>
           {selected && (
@@ -151,6 +157,7 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
               logCare={logCare}
               store={store}
               edit={() => setForm({ open: true, editing: selected })}
+              onRemoved={removed}
             />
           )}
         </div>
@@ -174,6 +181,7 @@ function PlantDetail({
   logCare,
   edit,
   store,
+  onRemoved,
 }: {
   garden: Garden;
   plant: Plant;
@@ -181,8 +189,10 @@ function PlantDetail({
   logCare: (r: CareRequest) => void;
   edit: () => void;
   store: GardenStore;
+  onRemoved: (id: string) => void;
 }) {
   const [harvest, setHarvest] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const guide = p.catalogId ? catalogById.get(p.catalogId) : undefined;
@@ -266,23 +276,21 @@ function PlantDetail({
           <button
             className="btn-quiet icon-btn"
             aria-label={p.archived ? 'Restore plant' : 'Archive plant'}
-            title={p.archived ? 'Restore' : 'Archive'}
-            onClick={() =>
-              save({
-                ...g,
-                plants: g.plants.map((x) =>
-                  x.id === p.id
-                    ? {
-                        ...x,
-                        archived: !x.archived,
-                        archivedAt: x.archived ? undefined : new Date().toISOString(),
-                      }
-                    : x,
-                ),
-              })
-            }
+            title={p.archived ? 'Restore' : 'Archive (keeps its history)'}
+            onClick={() => {
+              save(setArchived(g, p.id, !p.archived));
+              onRemoved(p.id);
+            }}
           >
             {p.archived ? <ArchiveRestore size={17} /> : <Archive size={17} />}
+          </button>
+          <button
+            className="btn-quiet icon-btn danger"
+            aria-label="Delete plant permanently"
+            title="Delete permanently"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <Trash2 size={17} />
           </button>
         </div>
       </div>
@@ -475,6 +483,54 @@ function PlantDetail({
         </section>
       </div>
 
+      <Dialog open={confirmDelete} title={`Delete ${p.name}?`} onClose={() => setConfirmDelete(false)}>
+        <div className="dialog-body">
+          <p>
+            This permanently removes {p.name}
+            {history.length
+              ? `, its ${history.length} care and journal entr${history.length === 1 ? 'y' : 'ies'}`
+              : ''}
+            {rules.length ? `, ${rules.length} reminder${rules.length === 1 ? '' : 's'}` : ''}
+            {p.photos?.length ? ` and ${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}` : ''}. It
+            cannot be undone. Purchases linked to it stay in your expenses.
+          </p>
+          {!p.archived && (
+            <p className="muted" style={{ fontSize: 14 }}>
+              If it died or was given away, archiving hides it but keeps its history.
+            </p>
+          )}
+        </div>
+        <div className="dialog-foot">
+          <button type="button" className="btn-quiet" onClick={() => setConfirmDelete(false)}>
+            Cancel
+          </button>
+          {!p.archived && (
+            <button
+              type="button"
+              className="btn-quiet"
+              onClick={() => {
+                setConfirmDelete(false);
+                save(setArchived(g, p.id, true));
+                onRemoved(p.id);
+              }}
+            >
+              <Archive size={16} aria-hidden="true" /> Archive instead
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={() => {
+              setConfirmDelete(false);
+              save(deletePlant(g, p.id));
+              onRemoved(p.id);
+            }}
+          >
+            <Trash2 size={16} aria-hidden="true" /> Delete permanently
+          </button>
+        </div>
+      </Dialog>
+
       <Dialog open={harvest} title={`Harvest from ${p.name}`} onClose={() => setHarvest(false)}>
         <HarvestForm
           onCancel={() => setHarvest(false)}
@@ -547,4 +603,13 @@ function HarvestForm({
       </div>
     </form>
   );
+}
+
+function setArchived(g: Garden, id: string, archived: boolean): Garden {
+  return {
+    ...g,
+    plants: g.plants.map((x) =>
+      x.id === id ? { ...x, archived, archivedAt: archived ? new Date().toISOString() : undefined } : x,
+    ),
+  };
 }

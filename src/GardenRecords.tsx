@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { type Garden, type Observation, uid, today, errorText } from './model';
 import { observe } from './garden-tools';
+import { PlantAvatar } from './ui/PlantAvatar';
 export function GardenRecords({
   garden: g,
   save,
@@ -38,12 +39,21 @@ export function GardenRecords({
                 const harvest = history.filter((o) => o.kind === 'Harvest');
                 return (
                   <article key={p.id} className={plant === p.id ? 'selected-plant' : ''}>
-                    <button className="plant-choice" aria-pressed={plant === p.id} onClick={() => P(p.id)}>
-                      {p.name}
-                    </button>
-                    <small>
-                      {p.species} · {g.zones.find((z) => z.id === p.zoneId)?.name || 'No zone'}
-                    </small>
+                    <div className="record-head">
+                      <PlantAvatar plant={p} />
+                      <div>
+                        <button
+                          className="plant-choice"
+                          aria-pressed={plant === p.id}
+                          onClick={() => P(p.id)}
+                        >
+                          {p.name}
+                        </button>
+                        <small>
+                          {p.species} · {g.zones.find((z) => z.id === p.zoneId)?.name || 'No zone'}
+                        </small>
+                      </div>
+                    </div>
                     <p>
                       {latest?.height != null ? latest.height + ' cm' : 'No height recorded'} ·{' '}
                       {harvest.length

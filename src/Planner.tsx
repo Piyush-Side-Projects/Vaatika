@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { type Garden, uid, errorText } from './model';
 import { position, radius, overlaps } from './layout';
+import { ART } from './ui/PlantArt';
+import { PlantAvatar, plantArtKey } from './ui/PlantAvatar';
 export function Planner({
   garden: g,
   save,
@@ -182,10 +184,21 @@ export function Planner({
                       className={a.id === selected ? 'pot selected' : 'pot'}
                       strokeWidth=".015"
                     />
+                    <svg
+                      x={a.x! - radius(a) * 0.8}
+                      y={a.y! - radius(a) * 0.8}
+                      width={radius(a) * 1.6}
+                      height={radius(a) * 1.6}
+                      viewBox="0 0 64 64"
+                      pointerEvents="none"
+                    >
+                      {ART[plantArtKey(a)]}
+                    </svg>
                     <text
+                      className="pot-label"
                       x={a.x}
-                      y={a.y}
-                      fontSize={Math.min(radius(a) * 0.45, 0.09)}
+                      y={a.y! + radius(a) + 0.08}
+                      fontSize={0.09}
                       textAnchor="middle"
                       dominantBaseline="middle"
                       pointerEvents="none"
@@ -198,7 +211,10 @@ export function Planner({
           </div>
           {p && (
             <article>
-              <h3>{p.name}</h3>
+              <div className="record-head">
+                <PlantAvatar plant={p} />
+                <h3>{p.name}</h3>
+              </div>
               <p>
                 {p.potDiameter ? p.potDiameter + ' cm pot' : '30 cm assumed display diameter'} ·{' '}
                 {p.zoneId === z.id && p.x != null && p.y != null

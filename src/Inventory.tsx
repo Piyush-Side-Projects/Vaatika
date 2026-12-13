@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SearchInput } from './ui/SearchInput';
 import { Tools } from './Tools';
 import { type Garden, uid, today, errorText } from './model';
 import { addProduct, purchase, totals } from './inventory';
@@ -112,12 +113,15 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
               Opening stock does not create an expense. Record historical expenditure separately if needed.
             </small>
           </form>
-          <input
-            aria-label="Search inventory"
-            placeholder="Search inventory"
-            value={query}
-            onChange={(e) => Q(e.target.value)}
-          />
+          <SearchInput className="list-search">
+            <input
+              type="search"
+              aria-label="Search inventory"
+              placeholder="Search inventory"
+              value={query}
+              onChange={(e) => Q(e.target.value)}
+            />
+          </SearchInput>
           {g.products
             .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
             .map((p) => (

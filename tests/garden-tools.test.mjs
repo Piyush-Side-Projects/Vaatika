@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { empty } from '../src/model.ts';
-import { observe, sow, germinate, dilution, potVolume, soilMix } from '../src/garden-tools.ts';
+import { observe, sow, germinate, dilution, potVolume, soilMix, deletePlant } from '../src/garden-tools.ts';
+import { sampleGarden } from './support/sample.mjs';
 test('dilution uses supplied rate', () => assert.equal(dilution(2, 5), 10));
 test('pot volume cylinder', () => assert.ok(Math.abs(potVolume(20, 20, 20) - 2 * Math.PI) < 1e-9));
 test('soil ratios sum to volume', () => assert.deepEqual(soilMix(50, [2, 2, 1]), [20, 20, 10]));
@@ -33,3 +34,25 @@ test('harvest preserves count', () =>
     ).observations[0].count,
     5,
   ));
+
+test('deletePlant leaves other plants and unlinks purchases', () => {
+  const g = sampleGarden();
+  const other = { ...g.plants[0], id: 'other', name: 'Mint' };
+  g.plants.push(other);
+  g.care.push({ id: 'c2', plantId: 'other', activity: 'Water', date: '2026-12-02', notes: '' });
+  g.expenses[0].plantId = g.plants[0].id;
+  const next = deletePlant(g, g.plants[0].id);
+  assert.deepEqual(
+    next.plants.map((p) => p.id),
+    ['other'],
+  );
+  assert.deepEqual(
+    next.care.map((c) => c.id),
+    ['c2'],
+  );
+  assert.equal(next.careRules.length, 0);
+  assert.equal(next.careSkips.length, 0);
+  assert.equal(next.observations.length, 0);
+  assert.equal(next.expenses[0].plantId, undefined);
+  assert.equal(next.stock.length, 1, 'inventory history is kept');
+});
