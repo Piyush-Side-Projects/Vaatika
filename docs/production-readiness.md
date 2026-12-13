@@ -19,7 +19,7 @@ change wires up the database, adds weather advice and plant suggestions, redesig
 | Authorization | RLS present but `care_activities` and `stock_movements` had no write path. | ✅ Policies added; tests prove strangers see nothing and viewers can't write |
 | Photos | Stored as base64 in `localStorage` (about 5 MB cap; a few photos fill it). | ✅ Compressed in browser; private storage bucket in cloud mode |
 | Weather | None. | ✅ Open-Meteo forecast (no key) with care advice; cached for an hour |
-| Plant suggestions | 11-item dropdown. | ✅ Typeahead: 63-plant catalogue incl. Hindi names, typo tolerance, garden matches, GBIF lookup |
+| Plant suggestions | 11-item dropdown. | ✅ Typeahead: partial-word matching over a 63-plant care guide plus ~430-plant name directory (English/Hindi/botanical), typo tolerance, garden matches, live iNaturalist lookup with GBIF fallback |
 | Error handling | Errors shown as raw `Error: …` strings; a render error blanked the app. | ✅ Readable messages, error boundary, save-failure banner with retry, unsaved-changes warning |
 | Validation | Good in domain logic; care could not be backdated. | ✅ Care date picker with future-date guard; DB check constraints mirror client rules |
 | Backups | Export only. | ✅ Export and validated restore; move local data to cloud. ⬜ Scheduled DB backups need Supabase Pro (PITR) or a cron `pg_dump` |

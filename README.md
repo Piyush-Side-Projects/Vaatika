@@ -9,9 +9,11 @@ weather-aware care advice, an inventory of what you bought and used, and a map o
   no spraying in wind, heatwave and cold warnings, fungal risk), care due, and recent activity.
 - **Plants**: profile, age in the garden, one-tap care logging (water, fertilize, spray, prune, repot, harvest), reminders,
   care history, photos and a plant guide.
-- **Add plant suggestions**: type in English or Hindi (“anaar”, “bhindi”, “tulsi”) and get matches from a bundled guide of
-  60+ plants common on Indian rooftops, similar plants already in your garden, and botanical names from GBIF. Picking one
-  pre-fills species, sun, pot size and a watering reminder.
+- **Add plant suggestions**: type any part of a name in English, Hindi or Latin (“appl”, “anaar”, “bhindi”, “Aegle”) and
+  get every plant with that word in its name, ranked with prefix matches first and tolerant of typos. Matches come from
+  a bundled guide of 60+ rooftop plants (with care defaults), an offline directory of about 430 more fruit, vegetables,
+  herbs, flowers and houseplants, plants already in your garden, and a live iNaturalist common-name lookup (GBIF as
+  backup). Picking a guide plant pre-fills species, sun, pot size and a watering reminder.
 - **Care plan**: recurring reminders with skip and history-aware due dates.
 - **Journal**: month-by-month care log, diary and pest notes.
 - **Layout**: spots on the roof with each pot placed to scale.
