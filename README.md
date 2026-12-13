@@ -63,6 +63,11 @@ no build command. To deploy from GitHub, connect the repository to a Worker name
 Import a repository) with deploy command `npx wrangler deploy`, and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
 under Settings, Build, Variables and secrets. They are read at build time, not at runtime.
 
+Fallback: `.github/workflows/deploy.yml` deploys with `wrangler deploy` from GitHub Actions. It is off by default so it
+never double-deploys alongside Workers Builds. To use it, add repository secrets `CLOUDFLARE_API_TOKEN` (template "Edit
+Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`, optional variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`,
+then either run it manually or set the repository variable `DEPLOY_FROM_ACTIONS` to `true` (and disconnect Workers Builds).
+
 ## Architecture
 
 React 19, TypeScript, Vite. Supabase Postgres with row level security scoped per garden, magic-link auth and private photo
