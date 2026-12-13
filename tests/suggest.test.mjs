@@ -14,6 +14,13 @@ test('matches Hindi names', () => {
   assert.equal(first('tulsi'), 'tulsi');
   assert.equal(first('anaar'), 'pomegranate');
 });
+test('finds apple varieties', () => {
+  assert.equal(first('apple'), 'apple');
+  assert.equal(first('bael'), 'wood-apple');
+  assert.equal(first('jamrul'), 'water-apple');
+  const ids = suggestPlants('apple').map((s) => s.plant.id);
+  for (const id of ['apple', 'water-apple', 'wood-apple', 'custard-apple']) assert.ok(ids.includes(id), id);
+});
 test('matches scientific names', () => assert.equal(first('Punica'), 'pomegranate'));
 test('tolerates typos', () => {
   assert.equal(first('pomegranite'), 'pomegranate');
