@@ -7,6 +7,7 @@ import {Planner} from './Planner';
 import {Inventory} from './Inventory';
 import {convert} from './inventory';
 import {CareCalendar} from './CareCalendar';
+import {GardenRecords} from './GardenRecords';
 const pages=['Overview','My Plants','Garden Zones','Care Calendar','Journal','Growth & Harvest','Inventory & Tools','Settings'];
 function App(){
  const [g,S]=useState<Garden>(()=>{try{return JSON.parse(localStorage.getItem('vaatika')||'null')||empty}catch{return empty}});
@@ -23,9 +24,9 @@ function App(){
  {page==='Garden Zones'&&<Planner garden={g} save={save} openPlant={id=>{F(id);P('My Plants')}}/>}
  {page==='My Plants'&&<Plants garden={g} save={save} focus={focus}/>}
  {page==='Inventory & Tools'&&<Inventory garden={g} save={save}/>}
- {page==='Journal'&&<article>{g.care.length===0?'No care recorded':g.care.slice().reverse().map(c=><p key={c.id}>{c.date} · {g.plants.find(p=>p.id===c.plantId)?.name} · {c.activity} · {c.notes}</p>)}</article>}
+ {page==='Journal'&&<><GardenRecords garden={g} save={save} journal/><article>{g.care.length===0?'No care recorded':g.care.slice().reverse().map(c=><p key={c.id}>{c.date} · {g.plants.find(p=>p.id===c.plantId)?.name} · {c.activity} · {c.notes}</p>)}</article></>}
  {page==='Care Calendar'&&<><CareCalendar garden={g} save={save} prepare={(ids,a,p)=>{Q(ids);ACT(a);PROD(p||'');document.getElementById('care-entry')?.scrollIntoView({behavior:'smooth'})}}/><div id="care-entry">{careForm}</div></>}
- {page==='Growth & Harvest'&&<article>Growth and harvest recording is not implemented yet.</article>}
+ {page==='Growth & Harvest'&&<GardenRecords garden={g} save={save}/>}
  {page==='Settings'&&<article><h3>Garden data</h3><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(g,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='vaatika.json';a.click();URL.revokeObjectURL(url)}}>Export for ChatGPT</button><p>Family accounts and push notifications require cloud configuration.</p></article>}
  </main></div>
 }
