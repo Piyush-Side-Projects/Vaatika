@@ -1,5 +1,5 @@
 export type Zone={id:string;name:string;width:number;length:number};
-export type Plant={id:string;name:string;species:string;zoneId:string;stage:string;variety?:string;plantedOn?:string;potLitres?:number;potDiameter?:number;soilPh?:number;soilMix?:string;sunlight?:string;notes?:string;photos?:{date:string;url:string}[];archived?:boolean};
+export type Plant={id:string;name:string;species:string;zoneId:string;stage:string;variety?:string;plantedOn?:string;potLitres?:number;potDiameter?:number;soilPh?:number;soilMix?:string;sunlight?:string;notes?:string;photos?:{date:string;url:string}[];archived?:boolean;x?:number;y?:number};
 export type Product={id:string;name:string;quantity:number;unit:string};
 export type Expense={id:string;description:string;category:string;amount:number;date:string};
 export type Care={id:string;plantId:string;activity:string;date:string;productId?:string;quantity?:number;notes:string};
