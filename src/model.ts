@@ -1,0 +1,15 @@
+export type Zone={id:string;name:string;width:number;length:number};
+export type Plant={id:string;name:string;species:string;zoneId:string;stage:string};
+export type Product={id:string;name:string;quantity:number;unit:string};
+export type Expense={id:string;description:string;category:string;amount:number;date:string};
+export type Care={id:string;plantId:string;activity:string;date:string;productId?:string;quantity?:number;notes:string};
+export type Garden={zones:Zone[];plants:Plant[];products:Product[];expenses:Expense[];care:Care[]};
+export const empty:Garden={zones:[],plants:[],products:[],expenses:[],care:[]};
+export const uid=()=>crypto.randomUUID();
+export const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+export function recordCare(g:Garden,ids:string[],activity:string,notes:string,productId?:string,quantity?:number):Garden {
+ const selected=[...new Set(ids)]; if(!selected.length||selected.some(id=>!g.plants.some(p=>p.id===id))) throw Error('Select valid plants');
+ if(activity==='Fertilize'&&!productId) throw Error('Select a fertilizer');
+ if(productId){const p=g.products.find(p=>p.id===productId);if(!p||quantity===undefined||!Number.isFinite(quantity)||quantity<=0||p.quantity<quantity*selected.length)throw Error('Invalid dose or insufficient stock');}
+ return {...g,products:g.products.map(p=>p.id===productId?{...p,quantity:p.quantity-quantity!*selected.length}:p),care:[...g.care,...selected.map(plantId=>({id:uid(),plantId,activity,date:today(),notes,productId,quantity}))]};
+}
