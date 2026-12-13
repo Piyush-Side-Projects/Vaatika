@@ -56,6 +56,11 @@ The app is a static SPA served by Cloudflare Workers static assets (`wrangler.js
 VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run deploy
 ```
 
+`wrangler deploy` runs `npm run build` itself (the `build` block in `wrangler.jsonc`), so Cloudflare Workers Builds needs
+no build command. To deploy from GitHub, connect the repository to a Worker named `vaatika` (Workers & Pages, Create,
+Import a repository) with deploy command `npx wrangler deploy`, and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+under Settings, Build, Variables and secrets. They are read at build time, not at runtime.
+
 ## Architecture
 
 React 19, TypeScript, Vite. Supabase Postgres with row level security scoped per garden, magic-link auth and private photo
