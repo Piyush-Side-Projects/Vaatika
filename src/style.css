@@ -59,9 +59,9 @@ small{display:block;color:var(--muted);font-size:11px;font-weight:600;letter-spa
 .shell button:not(.side-nav button):not(.sidebar-toggle):not(.settings-shortcut):hover{transform:translateY(-1px);border-color:var(--accent)}
 .shell button.primary-button,.shell form>button:not(.quiet-button){background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 .shell[data-theme=dark] button.primary-button,.shell[data-theme=dark] form>button:not(.quiet-button){color:#15231a}
-.shell[data-theme=system] button.primary-button,.shell[data-theme=system] form>button:not(.quiet-button){color:#15231a}
+
 .shell .primary-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--accent-strong)!important;color:#fff!important;border-color:var(--accent-strong)!important}
-.shell[data-theme=dark] .primary-button,.shell[data-theme=system] .primary-button{color:#15231a!important}
+.shell[data-theme=dark] .primary-button,
 .shell .quiet-button{background:transparent!important}
 .notice{display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--card);padding:11px 14px;border-radius:11px;font-size:11px;color:var(--muted);margin:0 0 16px}
 .notice span{color:var(--accent);font-size:14px}
@@ -129,3 +129,4 @@ button[aria-pressed=false]:not(.plant-choice){background:var(--card);color:var(-
 }
 @media(max-width:430px){.form-grid{grid-template-columns:1fr}.form-grid .span-two{grid-column:auto}.welcome-sprout{font-size:40px}.welcome-panel{padding:20px 16px}.welcome-panel h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-shortcut{width:39px;padding:0}.settings-shortcut svg{width:18px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+\n@media(prefers-color-scheme:dark){.shell[data-theme=system] button.primary-button,.shell[data-theme=system] form>button:not(.quiet-button),.shell[data-theme=system] .primary-button{color:#15231a!important}}\n
