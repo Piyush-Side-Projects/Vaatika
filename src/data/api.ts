@@ -34,6 +34,7 @@ export type GardenRow = {
   place_name: string | null;
   latitude: number | null;
   longitude: number | null;
+  units?: string;
 };
 
 export const api = {
@@ -50,8 +51,13 @@ export const api = {
   login: (password: string) => call('/api/login', { method: 'POST', body: JSON.stringify({ password }) }),
   logout: () => call('/api/logout', { method: 'POST' }),
   garden: () => call<{ garden: GardenRow; rows: Rows }>('/api/garden'),
-  saveGarden: (s: { name: string; placeName?: string; latitude?: number; longitude?: number }) =>
-    call('/api/garden', { method: 'PUT', body: JSON.stringify(s) }),
+  saveGarden: (s: {
+    name: string;
+    placeName?: string;
+    latitude?: number;
+    longitude?: number;
+    units?: string;
+  }) => call('/api/garden', { method: 'PUT', body: JSON.stringify(s) }),
   sync: (changes: ChangeSet) => call('/api/sync', { method: 'POST', body: JSON.stringify(changes) }),
   uploadPhoto: (blob: Blob) =>
     call<{ path: string }>('/api/photos', {

@@ -38,8 +38,8 @@ test('other fertilizer warns but does not reset product interval', () => {
 });
 test('skip advances review', () =>
   assert.equal(tasks({ ...g, careSkips: ['r:2026-12-01'] }, '2026-12-13')[0].due, '2026-12-15'));
-test('archived plants excluded', () =>
-  assert.equal(tasks({ ...g, plants: [{ ...g.plants[0], archived: true }] }, '2026-12-13').length, 0));
+test('dead plants get no reminders', () =>
+  assert.equal(tasks({ ...g, plants: [{ ...g.plants[0], diedOn: '2026-12-10' }] }, '2026-12-13').length, 0));
 test('invalid interval rejected', () => assert.throws(() => validateRule(g, { ...rule, intervalDays: 0 })));
 test('flowering and monsoon guidance', () =>
   assert.match(inspection(g.plants[0], '2026-08-01'), /drainage.*flowers/));

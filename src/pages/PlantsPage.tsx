@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, BookOpen, Camera, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
-import { errorText, today, uid, type Garden, type Plant } from '../model';
+import { BookOpen, Camera, HeartCrack, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
+import { errorText, isAlive, markDead, revive, today, uid, type Garden, type Plant } from '../model';
 import { tasks } from '../care-engine';
 import { deletePlant, observe } from '../garden-tools';
 import { catalogById } from '../data/catalog';
@@ -8,6 +8,8 @@ import { PlantAvatar } from '../ui/PlantAvatar';
 import { ActivityIcon, actClass, activityIcon, activityLabel, ACTIVITIES } from '../ui/icons';
 import { age, longDate, relativeDay, shortDate } from '../ui/format';
 import { Dialog } from '../ui/Dialog';
+import { useUnits } from '../ui/LengthField';
+import { formatLength } from '../units';
 import { SearchInput } from '../ui/SearchInput';
 import { PlantFormDialog } from './PlantForm';
 import type { CareRequest } from './CareDialog';
@@ -25,7 +27,7 @@ type Props = {
 export function PlantsPage({ garden: g, save, selectedId, select, logCare, store }: Props) {
   const [query, setQuery] = useState('');
   const [zone, setZone] = useState('');
-  const [archived, setArchived] = useState(false);
+  const [status, setStatus] = useState<'alive' | 'dead' | 'all'>('alive');
   const [form, setForm] = useState<{ open: boolean; editing: Plant | null }>({ open: false, editing: null });
   const date = today();
   const due = useMemo(() => tasks(g, date, 60), [g, date]);
@@ -40,12 +42,20 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
 
   const list = g.plants.filter(
     (p) =>
-      !!p.archived === archived &&
+      (status === 'all' || isAlive(p) === (status === 'alive')) &&
       (!zone || p.zoneId === zone) &&
       [p.name, p.species, p.variety].join(' ').toLowerCase().includes(query.toLowerCase()),
   );
+  const living = g.plants.filter(isAlive).length;
+  const dead = g.plants.length - living;
+  const zoneName = g.zones.find((z) => z.id === zone)?.name;
+  const clearFilters = () => {
+    setQuery('');
+    setZone('');
+    setStatus('alive');
+  };
   const wide = window.innerWidth > 980;
-  // Only show a plant that is in the list as filtered, so an archived or deleted plant
+  // Only show a plant that is in the list as filtered, so a plant that was marked dead or deleted
   // never lingers in the detail pane.
   const selected = list.find((p) => p.id === selectedId) || (wide ? list[0] : undefined);
   /** After a plant leaves the list, move to its neighbour (or back to the list on small screens). */
@@ -59,7 +69,9 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">{g.plants.filter((p) => !p.archived).length} plants in your vaatika</p>
+          <p className="eyebrow">
+            {plural(living, 'plant')} growing{dead ? ` · ${dead} dead` : ''}
+          </p>
           <h1 className="page-title">Plants</h1>
         </div>
         <button className="btn" onClick={() => setForm({ open: true, editing: null })}>
@@ -70,10 +82,10 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
       {!g.plants.length ? (
         <div className="card empty">
           <Sprout aria-hidden="true" />
-          <h3>Your garden ledger starts here</h3>
+          <h3>No plants yet</h3>
           <p>
-            Add your first plant. Start typing its name, in English or Hindi, and Vaatika fills in the care
-            basics.
+            Tap Add plant to start your garden. Type a plant's name in English or Hindi and Vaatika fills in
+            the care basics.
           </p>
           <p style={{ marginTop: 16 }}>
             <button className="btn" onClick={() => setForm({ open: true, editing: null })}>
@@ -84,7 +96,7 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
       ) : (
         <div className="plants-layout">
           <div>
-            <div className="filter-bar filter-bar-stacked">
+            <div className="filter-bar filter-bar-stacked two-selects">
               <SearchInput>
                 <input
                   type="search"
@@ -102,10 +114,15 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
                   </option>
                 ))}
               </select>
-              <label className="toggle-chip">
-                <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-                Archived
-              </label>
+              <select
+                aria-label="Show living or dead plants"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as typeof status)}
+              >
+                <option value="alive">Living plants</option>
+                <option value="dead">Dead plants{dead ? ` (${dead})` : ''}</option>
+                <option value="all">All plants</option>
+              </select>
             </div>
             <div className="plant-list" role="list">
               {list.map((p) => {
@@ -115,7 +132,7 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
                   <button
                     key={p.id}
                     role="listitem"
-                    className="plant-row"
+                    className={`plant-row${isAlive(p) ? '' : ' is-dead'}`}
                     aria-current={selected?.id === p.id}
                     onClick={() => select(p.id)}
                   >
@@ -128,7 +145,9 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
                       </span>
                     </span>
                     <span className="meta">
-                      {next ? (
+                      {!isAlive(p) ? (
+                        <span className="badge tone-dead">Dead {shortDate(p.diedOn!)}</span>
+                      ) : next ? (
                         <span
                           className={`badge ${next.status === 'overdue' ? 'tone-alert' : next.status === 'today' ? 'tone-caution' : ''}`}
                         >
@@ -144,7 +163,14 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
                 );
               })}
               {!list.length && (
-                <p className="muted list-empty">{archived ? 'No archived plants.' : 'No plants match.'}</p>
+                <EmptyList
+                  query={query.trim()}
+                  zoneName={zoneName}
+                  status={status}
+                  dead={dead}
+                  showDead={() => setStatus('dead')}
+                  clear={clearFilters}
+                />
               )}
             </div>
           </div>
@@ -193,6 +219,9 @@ function PlantDetail({
 }) {
   const [harvest, setHarvest] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [dying, setDying] = useState(false);
+  const units = useUnits();
+  const alive = isAlive(p);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const guide = p.catalogId ? catalogById.get(p.catalogId) : undefined;
@@ -221,7 +250,8 @@ function PlantDetail({
         date: o.date,
         activity: o.kind === 'Harvest' ? 'Harvest' : o.kind,
         text: [
-          o.height != null && `Height ${o.height} cm`,
+          o.height != null && `Height ${formatLength(o.height, 'cm', units)}`,
+          o.canopy != null && `Canopy ${formatLength(o.canopy, 'cm', units)}`,
           o.weight != null && `${o.weight} kg`,
           o.count != null && `${o.count} pieces`,
           o.notes,
@@ -250,7 +280,7 @@ function PlantDetail({
 
   return (
     <article className="card" aria-label={`${p.name} details`} style={{ margin: 0 }}>
-      <div className="plant-hero">
+      <div className={`plant-hero${alive ? '' : ' is-dead'}`}>
         <PlantAvatar plant={p} large />
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2>{p.name}</h2>
@@ -259,31 +289,34 @@ function PlantDetail({
             {p.variety ? ` · ${p.variety}` : ''}
           </p>
           <p style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <span className="badge tone-good">{p.stage}</span>
+            {alive ? (
+              <span className="badge tone-good">{p.stage}</span>
+            ) : (
+              <span className="badge tone-dead">Dead</span>
+            )}
             <span className="badge">{g.zones.find((z) => z.id === p.zoneId)?.name}</span>
             {p.plantedOn && (
               <span className="badge">
-                Since {longDate(p.plantedOn)} · {age(p.plantedOn)}
+                Since {longDate(p.plantedOn)}
+                {alive ? ` · ${age(p.plantedOn)}` : ''}
               </span>
             )}
-            {p.archived && <span className="badge tone-caution">Archived</span>}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-quiet icon-btn" aria-label="Edit plant" title="Edit" onClick={edit}>
             <Pencil size={17} />
           </button>
-          <button
-            className="btn-quiet icon-btn"
-            aria-label={p.archived ? 'Restore plant' : 'Archive plant'}
-            title={p.archived ? 'Restore' : 'Archive (keeps its history)'}
-            onClick={() => {
-              save(setArchived(g, p.id, !p.archived));
-              onRemoved(p.id);
-            }}
-          >
-            {p.archived ? <ArchiveRestore size={17} /> : <Archive size={17} />}
-          </button>
+          {alive && (
+            <button
+              className="btn-quiet icon-btn"
+              aria-label="Mark as dead"
+              title="Mark as dead (keeps its history)"
+              onClick={() => setDying(true)}
+            >
+              <HeartCrack size={17} />
+            </button>
+          )}
           <button
             className="btn-quiet icon-btn danger"
             aria-label="Delete plant permanently"
@@ -295,7 +328,30 @@ function PlantDetail({
         </div>
       </div>
 
-      {!p.archived && (
+      {!alive && (
+        <div className="dead-note" role="status">
+          <HeartCrack size={20} aria-hidden="true" />
+          <div>
+            <strong>
+              Died on {longDate(p.diedOn!)}
+              {p.plantedOn ? `, after ${age(p.plantedOn, p.diedOn)} in the garden` : ''}
+            </strong>
+            {p.deathNote && <div>{p.deathNote}</div>}
+            <div className="muted">Its reminders are paused and its history is kept.</div>
+            <button
+              className="btn-quiet btn-sm"
+              onClick={() => {
+                save(revive(g, p.id));
+                onRemoved(p.id);
+              }}
+            >
+              <Sprout size={16} aria-hidden="true" /> Mark alive again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {alive && (
         <div className="care-actions" style={{ marginBottom: 22 }}>
           {[...ACTIVITIES, 'Harvest'].map((a) => {
             const Icon = activityIcon[a];
@@ -341,14 +397,18 @@ function PlantDetail({
               ))}
             </ul>
           ) : (
-            <p className="muted">No reminders. Set them up under Care plan.</p>
+            <p className="muted">
+              {alive
+                ? `No reminders for ${p.name} yet. Add one in Care plan.`
+                : 'No reminders while this plant is marked dead.'}
+            </p>
           )}
         </section>
 
         <section>
           <div className="card-head">
             <h3>Care history</h3>
-            <span className="muted">{history.length} entries</span>
+            <span className="muted">{plural(history.length, 'entry', 'entries')}</span>
           </div>
           {history.length ? (
             <ul className="timeline">
@@ -365,7 +425,9 @@ function PlantDetail({
             </ul>
           ) : (
             <p className="muted">
-              Nothing logged yet. Use the buttons above whenever you water, feed or spray.
+              {alive
+                ? `Nothing logged for ${p.name} yet. Tap Water, Fertilize or Spray above when you do it.`
+                : `Nothing was logged for ${p.name}.`}
             </p>
           )}
         </section>
@@ -418,7 +480,10 @@ function PlantDetail({
             <div>
               <dt>Pot</dt>
               <dd>
-                {[p.potLitres && `${p.potLitres} L`, p.potDiameter && `${p.potDiameter} cm wide`]
+                {[
+                  p.potLitres && `${p.potLitres} L`,
+                  p.potDiameter && `${formatLength(p.potDiameter, 'cm', units)} wide`,
+                ]
                   .filter(Boolean)
                   .join(', ') || 'Not recorded'}
               </dd>
@@ -494,9 +559,9 @@ function PlantDetail({
             {p.photos?.length ? ` and ${p.photos.length} photo${p.photos.length === 1 ? '' : 's'}` : ''}. It
             cannot be undone. Purchases linked to it stay in your expenses.
           </p>
-          {!p.archived && (
+          {alive && (
             <p className="muted" style={{ fontSize: 14 }}>
-              If it died or was given away, archiving hides it but keeps its history.
+              If it died, mark it as dead instead. It leaves your reminders but keeps its history.
             </p>
           )}
         </div>
@@ -504,17 +569,16 @@ function PlantDetail({
           <button type="button" className="btn-quiet" onClick={() => setConfirmDelete(false)}>
             Cancel
           </button>
-          {!p.archived && (
+          {alive && (
             <button
               type="button"
               className="btn-quiet"
               onClick={() => {
                 setConfirmDelete(false);
-                save(setArchived(g, p.id, true));
-                onRemoved(p.id);
+                setDying(true);
               }}
             >
-              <Archive size={16} aria-hidden="true" /> Archive instead
+              <HeartCrack size={16} aria-hidden="true" /> Mark as dead instead
             </button>
           )}
           <button
@@ -529,6 +593,20 @@ function PlantDetail({
             <Trash2 size={16} aria-hidden="true" /> Delete permanently
           </button>
         </div>
+      </Dialog>
+
+      <Dialog open={dying} title={`Mark ${p.name} as dead`} onClose={() => setDying(false)}>
+        {dying && (
+          <DeadForm
+            plant={p}
+            onCancel={() => setDying(false)}
+            onSave={(date, note) => {
+              save(markDead(g, p.id, date, note));
+              setDying(false);
+              onRemoved(p.id);
+            }}
+          />
+        )}
       </Dialog>
 
       <Dialog open={harvest} title={`Harvest from ${p.name}`} onClose={() => setHarvest(false)}>
@@ -605,11 +683,111 @@ function HarvestForm({
   );
 }
 
-function setArchived(g: Garden, id: string, archived: boolean): Garden {
-  return {
-    ...g,
-    plants: g.plants.map((x) =>
-      x.id === id ? { ...x, archived, archivedAt: archived ? new Date().toISOString() : undefined } : x,
-    ),
-  };
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+/** What to say when the plant list is empty, so it is clear why and what to do next. */
+function EmptyList({
+  query,
+  zoneName,
+  status,
+  dead,
+  showDead,
+  clear,
+}: {
+  query: string;
+  zoneName?: string;
+  status: 'alive' | 'dead' | 'all';
+  dead: number;
+  showDead: () => void;
+  clear: () => void;
+}) {
+  const kind = status === 'alive' ? 'living ' : status === 'dead' ? 'dead ' : '';
+  let title: string;
+  let text: string;
+  let action: { label: string; run: () => void } | undefined;
+  if (query) {
+    title = `No ${kind}plants found for “${query}”`;
+    text = `Try a different name${zoneName || status !== 'alive' ? ', or clear the filters' : ''}.`;
+    action = { label: 'Clear search', run: clear };
+  } else if (zoneName) {
+    title = `No ${kind}plants in ${zoneName}`;
+    text = 'Choose All spots to see every plant.';
+    action = { label: 'Show all spots', run: clear };
+  } else if (status === 'alive') {
+    title = 'No living plants';
+    text = `${plural(dead, 'plant is', 'plants are')} marked dead. Tap Add plant to grow something new.`;
+    action = { label: 'Show dead plants', run: showDead };
+  } else {
+    title = 'No dead plants';
+    text = 'When a plant dies, mark it as dead from its page. It shows up here with its history.';
+    action = { label: 'Show living plants', run: clear };
+  }
+  return (
+    <div className="list-empty" role="status">
+      <strong>{title}</strong>
+      {text}
+      {action && (
+        <div>
+          <button className="btn-quiet btn-sm" onClick={action.run}>
+            {action.label}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DeadForm({
+  plant: p,
+  onSave,
+  onCancel,
+}: {
+  plant: Plant;
+  onSave: (date: string, note: string) => void;
+  onCancel: () => void;
+}) {
+  const [error, setError] = useState('');
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        try {
+          onSave(String(f.get('date')), String(f.get('note') || ''));
+        } catch (err) {
+          setError(errorText(err));
+        }
+      }}
+    >
+      <div className="dialog-body">
+        <p>
+          {p.name} stays in your ledger with its care history and photos, marked Dead. Its reminders stop, and
+          you can mark it alive again later.
+        </p>
+        <label className="field">
+          <span className="field-label">Date it died</span>
+          <input name="date" type="date" defaultValue={today()} min={p.plantedOn} max={today()} required />
+        </label>
+        <label className="field">
+          <span className="field-label">
+            Cause or note <small>optional</small>
+          </span>
+          <textarea name="note" maxLength={500} placeholder="e.g. Root rot after heavy rain" />
+        </label>
+        {error && (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="dialog-foot">
+        <button type="button" className="btn-quiet" onClick={onCancel}>
+          Cancel
+        </button>
+        <button>
+          <HeartCrack size={16} aria-hidden="true" /> Mark as dead
+        </button>
+      </div>
+    </form>
+  );
 }

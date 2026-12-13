@@ -15,6 +15,12 @@ export function CareCalendar({
     [filter, F] = useState('');
   const date = today();
   const list = tasks(g, date, range).filter((t) => !filter || t.plantId === filter);
+  const done = g.care.filter(
+    (c) =>
+      c.date >= new Date(Date.parse(date) - range * 86400000).toISOString().slice(0, 10) &&
+      c.date <= date &&
+      (!filter || c.plantId === filter),
+  );
   return (
     <section>
       <div className="plant-toolbar">
@@ -26,7 +32,7 @@ export function CareCalendar({
         <select value={filter} onChange={(e) => F(e.target.value)}>
           <option value="">All plants</option>
           {g.plants
-            .filter((p) => !p.archived)
+            .filter((p) => !p.diedOn)
             .map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -78,7 +84,7 @@ export function CareCalendar({
         <select name="plant" required aria-label="Plant">
           <option value="">Select plant</option>
           {g.plants
-            .filter((p) => !p.archived)
+            .filter((p) => !p.diedOn)
             .map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -109,7 +115,16 @@ export function CareCalendar({
         <button>Add reminder</button>
       </form>
       <h3>Scheduled reviews</h3>
-      {!list.length && <p>No configured reviews due in this period.</p>}
+      {!list.length && (
+        <p className="muted list-empty">
+          <strong>
+            Nothing due {range === 0 ? 'today' : range === 7 ? 'in the next 7 days' : 'in the next 30 days'}
+          </strong>
+          {(g.careRules || []).length
+            ? 'Your reminders are all done or not due yet.'
+            : 'You have no reminders yet. Add one with the form above, for example water every 2 days.'}
+        </p>
+      )}
       {list.map((t) => (
         <article key={t.id}>
           <h3>
@@ -129,7 +144,7 @@ export function CareCalendar({
       ))}
       <h3>Daily inspection guidance</h3>
       {g.plants
-        .filter((p) => !p.archived && (!filter || p.id === filter))
+        .filter((p) => !p.diedOn && (!filter || p.id === filter))
         .map((p) => (
           <article key={p.id}>
             <h4>{p.name}</h4>
@@ -137,6 +152,7 @@ export function CareCalendar({
           </article>
         ))}
       <h3>Configured rules</h3>
+      {!(g.careRules || []).length && <p className="muted">No reminders set up yet.</p>}
       {(g.careRules || []).map((r) => (
         <article key={r.id}>
           {g.plants.find((p) => p.id === r.plantId)?.name} · {r.activity} · every {r.intervalDays} days{' '}
@@ -146,13 +162,13 @@ export function CareCalendar({
         </article>
       ))}
       <h3>Completed care</h3>
-      {g.care
-        .filter(
-          (c) =>
-            c.date >= new Date(Date.parse(date) - range * 86400000).toISOString().slice(0, 10) &&
-            c.date <= date &&
-            (!filter || c.plantId === filter),
-        )
+      {!done.length && (
+        <p className="muted">
+          No care logged {range === 0 ? 'today' : `in the last ${range} days`}
+          {filter ? ` for ${g.plants.find((p) => p.id === filter)?.name}` : ''}.
+        </p>
+      )}
+      {done
         .slice()
         .reverse()
         .map((c) => (

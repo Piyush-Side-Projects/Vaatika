@@ -40,7 +40,7 @@ export function JournalPage({
         <button
           className="btn"
           onClick={() => logCare({ plantIds: [], activity: 'Water' })}
-          disabled={!g.plants.some((p) => !p.archived)}
+          disabled={!g.plants.some((p) => !p.diedOn)}
         >
           <Plus aria-hidden="true" /> Log care
         </button>

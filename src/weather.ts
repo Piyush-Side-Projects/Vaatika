@@ -151,7 +151,7 @@ export function advise(f: Forecast, g: Garden, date: string): Advice[] {
     f.days.find((d) => d.date > date),
   ];
   if (!today) return out;
-  const plants = g.plants.filter((p) => !p.archived);
+  const plants = g.plants.filter((p) => !p.diedOn);
   const due = tasks(g, date, 1).filter((t) => t.status !== 'upcoming' || t.due <= date);
   const waterDue = due.filter((t) => t.activity === 'Water').length;
   const sprayDue = due.filter((t) => t.activity === 'Spray').length;
@@ -164,7 +164,7 @@ export function advise(f: Forecast, g: Garden, date: string): Advice[] {
       tone: 'caution',
       activity: 'Water',
       title: `Rain expected ${when}: hold off on watering`,
-      detail: `${d.rainMm.toFixed(1)} mm forecast (${d.rainChance}% chance). Check the top 2–3 cm of soil before watering${waterDue ? `; ${waterDue} watering reminder${waterDue > 1 ? 's' : ''} can likely be skipped` : ''}. Make sure drainage holes are clear.`,
+      detail: `${d.rainMm.toFixed(1)} mm forecast (${d.rainChance}% chance). Check the top 2–3 cm (about an inch) of soil before watering${waterDue ? `; ${waterDue} watering reminder${waterDue > 1 ? 's' : ''} can likely be skipped` : ''}. Make sure drainage holes are clear.`,
     });
     out.push({
       id: 'rain-spray',

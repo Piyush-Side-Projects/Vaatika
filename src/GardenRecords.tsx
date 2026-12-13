@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { type Garden, type Observation, uid, today, errorText } from './model';
 import { observe } from './garden-tools';
 import { PlantAvatar } from './ui/PlantAvatar';
+import { LengthField, useUnits } from './ui/LengthField';
+import { formatLength } from './units';
 export function GardenRecords({
   garden: g,
   save,
@@ -13,7 +15,10 @@ export function GardenRecords({
 }) {
   const [kind, K] = useState<Observation['kind']>(journal ? 'Diary' : 'Growth'),
     [plant, P] = useState(''),
-    [error, E] = useState('');
+    [error, E] = useState(''),
+    [saved, setSaved] = useState(0);
+  const units = useUnits();
+  const len = (cm: number) => formatLength(cm, 'cm', units);
   const records = (g.observations || [])
     .filter((o) => o.kind === kind && (!plant || o.plantId === plant))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -25,12 +30,15 @@ export function GardenRecords({
       {!journal && (
         <>
           <h3>Your onboarded plants</h3>
-          {!g.plants.some((p) => !p.archived) && (
-            <p>Add plants in My Plants to begin tracking growth and harvest.</p>
+          {!g.plants.some((p) => !p.diedOn) && (
+            <p className="muted list-empty">
+              <strong>No plants to track yet</strong>
+              Add a plant on the Plants page, then record its height and harvests here.
+            </p>
           )}
           <div className="record-plants">
             {g.plants
-              .filter((p) => !p.archived)
+              .filter((p) => !p.diedOn)
               .map((p) => {
                 const history = (g.observations || []).filter((o) => o.plantId === p.id);
                 const latest = history
@@ -55,10 +63,10 @@ export function GardenRecords({
                       </div>
                     </div>
                     <p>
-                      {latest?.height != null ? latest.height + ' cm' : 'No height recorded'} ·{' '}
+                      {latest?.height != null ? len(latest.height) + ' tall' : 'Height not measured yet'} ·{' '}
                       {harvest.length
                         ? harvest.reduce((s, o) => s + (o.weight || 0), 0).toFixed(2) + ' kg harvested'
-                        : 'No harvest recorded'}
+                        : 'Nothing harvested yet'}
                     </p>
                     <div className="plant-toolbar">
                       <button
@@ -105,7 +113,7 @@ export function GardenRecords({
         </p>
       )}
       <form
-        key={kind + ':' + plant}
+        key={kind + ':' + plant + ':' + saved}
         onSubmit={(e) => {
           e.preventDefault();
           try {
@@ -124,7 +132,7 @@ export function GardenRecords({
                 notes: String(f.get('notes') || ''),
               }),
             );
-            e.currentTarget.reset();
+            setSaved((n) => n + 1);
             E('');
           } catch (err) {
             E(errorText(err));
@@ -143,14 +151,8 @@ export function GardenRecords({
         <input name="date" type="date" defaultValue={today()} max={today()} required />
         {kind === 'Growth' && (
           <>
-            <label>
-              Height (cm)
-              <input name="height" type="number" min="0" step="any" />
-            </label>
-            <label>
-              Canopy diameter (cm)
-              <input name="canopy" type="number" min="0" step="any" />
-            </label>
+            <LengthField label="Height" base="cm" name="height" plainLabel />
+            <LengthField label="Canopy diameter" base="cm" name="canopy" plainLabel />
           </>
         )}
         {kind === 'Harvest' && (
@@ -178,7 +180,7 @@ export function GardenRecords({
       </form>
       {kind === 'Growth' && plant && (
         <article>
-          <h3>Height history (cm)</h3>
+          <h3>Height history</h3>
           {points.length ? (
             <svg
               viewBox="0 0 320 150"
@@ -214,13 +216,15 @@ export function GardenRecords({
                     fill="currentColor"
                     textAnchor="middle"
                   >
-                    {o.height}
+                    {len(o.height!)}
                   </text>
                 </g>
               ))}
             </svg>
           ) : (
-            <p>No height records.</p>
+            <p className="muted">
+              No height measured for this plant yet. Use Record growth above to add the first one.
+            </p>
           )}
           <small>Measurements shown in sequence, not proportional time intervals.</small>
           <h3>First and latest photos</h3>
@@ -254,6 +258,21 @@ export function GardenRecords({
           ))}
         </article>
       )}
+      {!records.length && (
+        <p className="muted list-empty">
+          <strong>
+            No {{ Growth: 'growth', Harvest: 'harvest', Pest: 'pest', Diary: 'diary' }[kind]} records
+            {plant ? ` for ${g.plants.find((p) => p.id === plant)?.name}` : ''} yet
+          </strong>
+          {kind === 'Growth'
+            ? 'Measure the height now and then and save it with the form above.'
+            : kind === 'Harvest'
+              ? 'When you pick something, save its weight or count with the form above.'
+              : kind === 'Pest'
+                ? 'Note any pest or disease you spot with the form above.'
+                : 'Write a note about the garden with the form above.'}
+        </p>
+      )}
       {records
         .slice()
         .reverse()
@@ -263,8 +282,8 @@ export function GardenRecords({
               {o.date} · {g.plants.find((p) => p.id === o.plantId)?.name || 'Garden'}
             </h4>
             <p>
-              {o.height != null ? 'Height ' + o.height + ' cm · ' : ''}
-              {o.canopy != null ? 'Canopy ' + o.canopy + ' cm · ' : ''}
+              {o.height != null ? 'Height ' + len(o.height) + ' · ' : ''}
+              {o.canopy != null ? 'Canopy ' + len(o.canopy) + ' · ' : ''}
               {o.weight != null ? o.weight + ' kg · ' : ''}
               {o.count != null ? o.count + ' fruits · ' : ''}
               {o.notes}

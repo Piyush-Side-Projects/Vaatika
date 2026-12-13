@@ -8,6 +8,7 @@ import { errorText, today, uid, type Garden, type Plant } from '../model';
 import { artFor } from '../plant-art-match';
 import { ArtTile, plantArtKey } from '../ui/PlantAvatar';
 import { SearchInput } from '../ui/SearchInput';
+import { LengthField } from '../ui/LengthField';
 
 type Draft = {
   name: string;
@@ -258,17 +259,12 @@ function PlantForm({
                   inputMode="decimal"
                 />
               </label>
-              <label className="field">
-                <span className="field-label">Pot diameter (cm)</span>
-                <input
-                  type="number"
-                  min="0.1"
-                  step="any"
-                  value={d.potDiameter}
-                  onChange={set('potDiameter')}
-                  inputMode="decimal"
-                />
-              </label>
+              <LengthField
+                label="Pot diameter"
+                base="cm"
+                defaultValue={editing?.potDiameter}
+                onChange={(v) => setD((cur) => ({ ...cur, potDiameter: v === undefined ? '' : String(v) }))}
+              />
               <label className="field">
                 <span className="field-label">Sunlight</span>
                 <select value={d.sunlight} onChange={set('sunlight')}>

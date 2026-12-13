@@ -56,7 +56,11 @@ test('migration files split into statements and apply once', async () => {
   const sql = await readFile(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8');
   assert.ok(statements(sql).length > 10);
   assert.ok(statements(sql).every((s) => !s.includes('--')));
-  assert.deepEqual(await migrate(env.DB, migrations), ['0001_init.sql', '0002_photo_files.sql']);
+  assert.deepEqual(await migrate(env.DB, migrations), [
+    '0001_init.sql',
+    '0002_photo_files.sql',
+    '0003_dead_plants_units.sql',
+  ]);
   assert.deepEqual(await migrate(env.DB, migrations), []);
   const tables = env.DB.raw
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -179,6 +183,60 @@ test('settings are saved on the garden row', async () => {
     ['Chhat', 'Jaipur', 26.9, 75.8],
   );
   assert.equal((await call('/api/garden', { method: 'PUT', body: { name: ' ' } })).status, 400);
+});
+
+test('length units default to metric and are saved on the garden row', async () => {
+  await signIn();
+  assert.equal((await call('/api/garden')).data.garden.units, 'metric');
+  await call('/api/garden', { method: 'PUT', body: { name: 'Chhat', units: 'imperial' } });
+  assert.equal((await call('/api/garden')).data.garden.units, 'imperial');
+  await call('/api/garden', { method: 'PUT', body: { name: 'Chhat', units: 'cubits' } });
+  assert.equal((await call('/api/garden')).data.garden.units, 'metric', 'unknown units fall back to metric');
+});
+
+test('a dead plant round trips, and archived plants become dead in the migration', async () => {
+  // Apply only the first two migrations, store an archived plant the old way, then upgrade.
+  await migrate(
+    env.DB,
+    migrations.filter((m) => m.name < '0003'),
+  );
+  const gid = crypto.randomUUID();
+  const zone = crypto.randomUUID();
+  const db = env.DB.raw;
+  db.prepare("INSERT INTO gardens (id, name) VALUES (?, 'G')").run(gid);
+  db.prepare("INSERT INTO zones (id, garden_id, name, width, length) VALUES (?, ?, 'Z', 2, 2)").run(
+    zone,
+    gid,
+  );
+  const ins = db.prepare(
+    "INSERT INTO plants (id, garden_id, zone_id, name, archived_at) VALUES (?, ?, ?, 'Tulsi', ?)",
+  );
+  ins.run('old-archived', gid, zone, '2026-11-20T08:00:00.000Z');
+  ins.run('old-living', gid, zone, null);
+  assert.deepEqual(await migrate(env.DB, migrations), ['0003_dead_plants_units.sql']);
+  const rows = db.prepare('SELECT id, died_on, death_note, archived_at FROM plants ORDER BY id').all();
+  assert.equal(rows[0].id, 'old-archived');
+  assert.equal(rows[0].died_on, '2026-11-20');
+  assert.match(rows[0].death_note, /archived/);
+  assert.equal(rows[0].archived_at, null);
+  assert.equal(rows[1].died_on, null, 'living plants stay alive');
+
+  await signIn();
+  const back = fromRows((await call('/api/garden')).data.rows);
+  const id = (await call('/api/garden')).data.garden.id;
+  const g = {
+    ...back,
+    plants: back.plants.map((p) =>
+      p.id === 'old-living' ? { ...p, diedOn: '2026-12-01', deathNote: 'Frost' } : p,
+    ),
+  };
+  assert.equal(
+    (await call('/api/sync', { method: 'POST', body: diff(toRows(back, id), toRows(g, id)) })).status,
+    200,
+  );
+  const again = fromRows((await call('/api/garden')).data.rows);
+  const p = again.plants.find((x) => x.id === 'old-living');
+  assert.deepEqual([p.diedOn, p.deathNote], ['2026-12-01', 'Frost']);
 });
 
 test('sync rejects unknown tables, unknown columns and rows of another garden', async () => {

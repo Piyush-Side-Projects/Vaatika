@@ -22,7 +22,10 @@ export const COLUMNS: Record<Table, readonly string[]> = {
     'notes',
     'x_m',
     'y_m',
+    // Still accepted so a tab running an older version of the app can sync; new clients never send it.
     'archived_at',
+    'died_on',
+    'death_note',
   ],
   inventory: ['id', 'garden_id', 'name', 'unit', 'quantity', 'category', 'expiry', 'low_stock'],
   purchases: [

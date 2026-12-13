@@ -14,7 +14,13 @@ export type Plant = {
   sunlight?: string;
   notes?: string;
   photos?: Photo[];
+  /** Set when the plant died (YYYY-MM-DD). A dead plant stays in the ledger as history. */
+  diedOn?: string;
+  /** Optional cause or note about the death. */
+  deathNote?: string;
+  /** @deprecated Archive was replaced by Dead. Read only to upgrade old data; see upgradeGarden. */
   archived?: boolean;
+  /** @deprecated See archived. */
   archivedAt?: string;
   catalogId?: string;
   x?: number;
@@ -22,7 +28,15 @@ export type Plant = {
 };
 /** A plant photo. `path` is set once the image is stored in cloud storage; `url` is what the browser displays. */
 export type Photo = { id?: string; date: string; url: string; path?: string };
-export type GardenSettings = { name: string; placeName?: string; latitude?: number; longitude?: number };
+export type Units = 'metric' | 'imperial';
+export type GardenSettings = {
+  name: string;
+  placeName?: string;
+  latitude?: number;
+  longitude?: number;
+  /** Length units shown in the app. Values are always stored in metric. Default metric. */
+  units?: Units;
+};
 export type Product = {
   id: string;
   name: string;
@@ -100,6 +114,49 @@ export type StockMovement = {
   reason: string;
   referenceId?: string;
 };
+/** A plant that is still growing (not marked dead). */
+export const isAlive = (p: Plant) => !p.diedOn;
+
+/** Note given to plants that were archived before the Dead status existed. */
+export const ARCHIVED_NOTE = 'Was archived before Vaatika had a Dead status';
+
+/**
+ * Upgrade data saved by older versions: archived plants become dead plants, dated the
+ * day they were archived, so they keep their history and can be revived.
+ */
+export function upgradeGarden(g: Garden): Garden {
+  if (!g.plants.some((p) => p.archived || p.archivedAt)) return g;
+  return {
+    ...g,
+    plants: g.plants.map((p) => {
+      if (!p.archived && !p.archivedAt) return p;
+      const { archived, archivedAt, ...rest } = p;
+      if (!archived || rest.diedOn) return rest;
+      const day = /^\d{4}-\d{2}-\d{2}/.test(archivedAt || '') ? archivedAt!.slice(0, 10) : today();
+      return { ...rest, diedOn: day, deathNote: rest.deathNote || ARCHIVED_NOTE };
+    }),
+  };
+}
+
+/** Mark a plant dead on a date, with an optional cause. Its records and reminders are kept. */
+export function markDead(g: Garden, id: string, diedOn: string, note = ''): Garden {
+  const p = g.plants.find((x) => x.id === id);
+  if (!p) throw Error('Plant not found');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(diedOn) || Number.isNaN(Date.parse(diedOn)) || diedOn > today())
+    throw Error('Choose a date that is not in the future');
+  if (p.plantedOn && diedOn < p.plantedOn) throw Error('That date is before the plant was added');
+  const deathNote = note.trim().slice(0, 500) || undefined;
+  return { ...g, plants: g.plants.map((x) => (x.id === id ? { ...x, diedOn, deathNote } : x)) };
+}
+
+/** Mark a dead plant alive again. */
+export function revive(g: Garden, id: string): Garden {
+  return {
+    ...g,
+    plants: g.plants.map((x) => (x.id === id ? { ...x, diedOn: undefined, deathNote: undefined } : x)),
+  };
+}
+
 export const empty: Garden = { zones: [], plants: [], products: [], expenses: [], care: [] };
 export const uid = () => crypto.randomUUID();
 export const today = () =>
@@ -123,7 +180,7 @@ export function recordCare(
     throw Error('Choose a date that is not in the future');
   if (!['Water', 'Fertilize', 'Prune', 'Spray', 'Repot'].includes(activity))
     throw Error('Unknown care activity');
-  if (!selected.length || selected.some((id) => !g.plants.some((p) => p.id === id && !p.archived)))
+  if (!selected.length || selected.some((id) => !g.plants.some((p) => p.id === id && isAlive(p))))
     throw Error('Select valid plants');
   if (activity === 'Fertilize' && !productId) throw Error('Select a fertilizer');
   if (productId) {

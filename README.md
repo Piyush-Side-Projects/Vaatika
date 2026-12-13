@@ -9,8 +9,9 @@ weather-aware care advice, an inventory of what you bought and used, and a map o
   no spraying in wind, heatwave and cold warnings, fungal risk), care due, and recent activity.
 - **Plants**: an illustration for each plant (Vaatika's own flat icon set, chosen by guide entry, then name, then kind;
   your latest photo replaces it), profile, age in the garden, one-tap care logging (water, fertilize, spray, prune,
-  repot, harvest), reminders, care history, photos and a plant guide. Archive hides a plant but keeps its history;
-  Delete permanently removes it with its care history, reminders and photos (linked purchases stay as expenses).
+  repot, harvest), reminders, care history, photos and a plant guide. Mark as dead (date and
+  optional cause) keeps a plant and its history in the ledger with a Dead badge, stops its reminders and weather
+  advice, and can be undone with Mark alive again; Delete permanently removes it with its care history, reminders and photos (linked purchases stay as expenses).
 - **Add plant suggestions**: type any part of a name in English, Hindi or Latin (“appl”, “anaar”, “bhindi”, “Aegle”) and
   get every plant with that word in its name, ranked with prefix matches first and tolerant of typos. Matches come from
   a bundled guide of 60+ rooftop plants (with care defaults), an offline directory of about 430 more fruit, vegetables,
@@ -20,6 +21,8 @@ weather-aware care advice, an inventory of what you bought and used, and a map o
 - **Journal**: month-by-month care log, diary and pest notes.
 - **Layout**: spots on the roof with each pot placed to scale.
 - **Growth & harvest**, **Inventory** (stock, purchases, expenses, consumption ledger, calculators, seed sowing).
+- **Units**: metric (cm, m) or feet and inches, chosen in Settings, for plant height, pot diameter, spot sizes and
+  positions. Lengths are always stored in metric, so switching is lossless. Volume stays in litres.
 - Light and dark themes, installable as an app (PWA), JSON backup and restore.
 
 ## Running locally

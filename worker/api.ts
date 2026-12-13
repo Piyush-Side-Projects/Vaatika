@@ -4,7 +4,7 @@
 //   POST /api/login           { password } -> session cookie
 //   POST /api/logout
 //   GET  /api/garden          { garden, rows }           the whole ledger as table rows
-//   PUT  /api/garden          { name, placeName, latitude, longitude }
+//   PUT  /api/garden          { name, placeName, latitude, longitude, units }
 //   POST /api/sync            { upsert, delete }         one D1 transaction
 //   POST /api/photos          image bytes -> { path }    stored in D1 (photo_files)
 //   GET  /api/photos/<path>   the image
@@ -61,18 +61,21 @@ async function readJson(request: Request) {
 
 async function gardenRow(db: D1Database) {
   const row = await db
-    .prepare('SELECT id, name, place_name, latitude, longitude FROM gardens ORDER BY created_at LIMIT 1')
+    .prepare(
+      'SELECT id, name, place_name, latitude, longitude, units FROM gardens ORDER BY created_at LIMIT 1',
+    )
     .first<{
       id: string;
       name: string;
       place_name: string | null;
       latitude: number | null;
       longitude: number | null;
+      units: string;
     }>();
   if (row) return row;
   const id = crypto.randomUUID();
   await db.prepare('INSERT INTO gardens (id, name) VALUES (?1, ?2)').bind(id, DEFAULT_NAME).run();
-  return { id, name: DEFAULT_NAME, place_name: null, latitude: null, longitude: null };
+  return { id, name: DEFAULT_NAME, place_name: null, latitude: null, longitude: null, units: 'metric' };
 }
 
 const isValue = (v: unknown) =>
@@ -202,9 +205,12 @@ async function handleApi(request: Request, env: Env, migrations: Migration[]): P
     const placeName = typeof b.placeName === 'string' ? b.placeName.slice(0, 200) : null;
     const lat = typeof b.latitude === 'number' && Math.abs(b.latitude) <= 90 ? b.latitude : null;
     const lon = typeof b.longitude === 'number' && Math.abs(b.longitude) <= 180 ? b.longitude : null;
+    const units = b.units === 'imperial' ? 'imperial' : 'metric';
     await db
-      .prepare('UPDATE gardens SET name = ?1, place_name = ?2, latitude = ?3, longitude = ?4 WHERE id = ?5')
-      .bind(name, placeName, lat, lon, garden.id)
+      .prepare(
+        'UPDATE gardens SET name = ?1, place_name = ?2, latitude = ?3, longitude = ?4, units = ?5 WHERE id = ?6',
+      )
+      .bind(name, placeName, lat, lon, units, garden.id)
       .run();
     return json({ ok: true });
   }
