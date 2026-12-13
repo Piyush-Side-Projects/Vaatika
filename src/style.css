@@ -105,9 +105,9 @@ small{display:block;color:var(--muted);font-size:11px;font-weight:600;letter-spa
 .form-heading{display:flex;justify-content:space-between;align-items:center}
 .form-heading h3{font-size:20px!important;margin:0!important}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.form-grid label{display:grid!important;grid-template-columns:1fr;gap:6px!important;align-content:start;color:var(--muted);font-size:11px;font-weight:600}
-.form-grid input,.form-grid select,.form-grid textarea{width:100%}
-.form-grid textarea{min-height:72px;resize:vertical}
+.shell .form-grid label{display:grid!important;grid-template-columns:1fr;gap:6px!important;align-content:start;color:var(--muted);font-size:11px;font-weight:600}
+.shell .form-grid input,.shell .form-grid select,.shell .form-grid textarea{width:100%}
+.shell .form-grid textarea{min-height:72px;resize:vertical}
 .form-grid .span-two{grid-column:span 2}
 .form-actions{display:flex;gap:8px;align-items:center}
 .plant-photos{display:flex;flex-wrap:wrap;gap:12px}.plant-photos figure{margin:0;width:130px}.plant-photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px}.plant-photos figcaption{font-size:11px}
