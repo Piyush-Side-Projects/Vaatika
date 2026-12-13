@@ -1,0 +1,13 @@
+{
+  "name": "Vaatika · garden ledger",
+  "short_name": "Vaatika",
+  "description": "A ledger for your rooftop garden: plants, care, weather advice, inventory and layout.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6efe3",
+  "theme_color": "#213629",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

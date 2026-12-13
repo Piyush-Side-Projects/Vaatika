@@ -1,17 +1,64 @@
 # Vaatika
-Private family garden management application.
 
-## V1 scope
-- Overview with INR investment totals and expense categories.
-- Plants linked to garden zones; individual care and fertilizer history.
-- Bulk care with per-plant records.
-- Rule-based scheduling using species, stage, season and previous applications; review required for uncertain recommendations.
-- Journal, growth, harvest, plant guides, combined inventory and tools.
-- Family accounts, light/dark/system themes, PWA and opt-in web push.
-- External ChatGPT data export; no integrated AI or health scanning.
+_वाटिका, “garden”._ A ledger for a rooftop garden: which plants you have and since when, every watering, feed and spray,
+weather-aware care advice, an inventory of what you bought and used, and a map of where each pot stands.
+
+## Features
+
+- **Today**: 4-day forecast for your city (Open-Meteo), advice on what the weather means for pots (hold watering before rain,
+  no spraying in wind, heatwave and cold warnings, fungal risk), care due, and recent activity.
+- **Plants**: profile, age in the garden, one-tap care logging (water, fertilize, spray, prune, repot, harvest), reminders,
+  care history, photos and a plant guide.
+- **Add plant suggestions**: type in English or Hindi (“anaar”, “bhindi”, “tulsi”) and get matches from a bundled guide of
+  60+ plants common on Indian rooftops, similar plants already in your garden, and botanical names from GBIF. Picking one
+  pre-fills species, sun, pot size and a watering reminder.
+- **Care plan**: recurring reminders with skip and history-aware due dates.
+- **Journal**: month-by-month care log, diary and pest notes.
+- **Layout**: spots on the roof with each pot placed to scale.
+- **Growth & harvest**, **Inventory** (stock, purchases, expenses, consumption ledger, calculators, seed sowing).
+- Light and dark themes, installable as an app (PWA), JSON backup and restore.
+
+## Running locally
+
+```bash
+npm ci
+npm run dev          # http://localhost:5173, data stays in this browser
+npm test             # unit tests + database tests on in-memory Postgres
+```
+
+Without Supabase settings the app runs in **local mode**: everything is saved in the browser. Export a backup from Settings.
+
+## Cloud sync with Supabase
+
+1. Create a free project at supabase.com.
+2. Link and apply the migrations:
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   npx supabase db push
+   ```
+3. In the Supabase dashboard, under Authentication > URL configuration, set the Site URL to where the app is hosted
+   (for example `https://vaatika.<you>.workers.dev`) and add `http://localhost:5173` as a redirect URL.
+4. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+   (Project settings > API). The anon key is safe in the browser; row level security protects the data.
+5. Restart `npm run dev`. You'll be asked to sign in with a magic link. If you used local mode before, go to Settings and
+   choose “Move it to the cloud”.
+
+For a full local stack (Docker): `npm run db:start` then `npm run db:reset` loads `supabase/seed.sql`; sign in as
+`demo@vaatika.local` and open the magic link at http://localhost:54324.
+
+## Deploying
+
+The app is a static SPA served by Cloudflare Workers static assets (`wrangler.jsonc`). Security headers and caching live in
+`public/_headers`.
+
+```bash
+VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run deploy
+```
 
 ## Architecture
-React, TypeScript, Vite, Tailwind, Supabase PostgreSQL/Auth/Storage with garden-scoped RLS, Cloudflare Pages, scheduled reminders. Free-tier target, subject to quotas. Expenses are purchase ledger entries, not duplicated by inventory usage.
 
-## Status
-Specification only. Application, database migrations, tests, deployment and push delivery are not yet implemented.
+React 19, TypeScript, Vite. Supabase Postgres with row level security scoped per garden, magic-link auth and private photo
+storage. The client keeps the garden in memory and saves through one transactional RPC (`apply_garden_changes`) that receives
+only the rows that changed. See [docs/database.md](docs/database.md) and the
+[production readiness report](docs/production-readiness.md).
