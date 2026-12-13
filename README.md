@@ -24,53 +24,61 @@ weather-aware care advice, an inventory of what you bought and used, and a map o
 
 ```bash
 npm ci
-npm run dev          # http://localhost:5173, data stays in this browser
-npm test             # unit tests + database tests on in-memory Postgres
+npm run dev          # http://localhost:5173, front end only; data stays in this browser
+npm test             # unit tests + API tests (Worker on node:sqlite D1 and in-memory R2)
 ```
 
-Without Supabase settings the app runs in **local mode**: everything is saved in the browser. Export a backup from Settings.
+Without the API the app runs in **local mode**: everything is saved in the browser. Export a backup from Settings.
 
-## Cloud sync with Supabase
+To run the full stack with a local D1 database and R2 bucket (Wrangler simulates both):
 
-1. Create a free project at supabase.com.
-2. Link and apply the migrations:
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
-   ```
-3. In the Supabase dashboard, under Authentication > URL configuration, set the Site URL to where the app is hosted
-   (for example `https://vaatika.<you>.workers.dev`) and add `http://localhost:5173` as a redirect URL.
-4. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
-   (Project settings > API). The anon key is safe in the browser; row level security protects the data.
-5. Restart `npm run dev`. You'll be asked to sign in with a magic link. If you used local mode before, go to Settings and
-   choose “Move it to the cloud”.
+```bash
+echo 'VAATIKA_PASSWORD=pick-a-passphrase' > .dev.vars
+npm run dev:worker   # builds, then serves app + API on http://localhost:8787
+```
 
-For a full local stack (Docker): `npm run db:start` then `npm run db:reset` loads `supabase/seed.sql`; sign in as
-`demo@vaatika.local` and open the magic link at http://localhost:54324.
+## Cloud sync with Cloudflare D1 and R2
+
+Everything runs in the one `vaatika` Worker: static app from `./dist`, API under `/api/*`, ledger rows in D1, plant
+photos in R2. There is no other account or service.
+
+- **Database**: D1 binding `DB` (database `vaatika`). The schema is in `migrations/`. The Worker applies any migration it
+  has not applied yet on its first request after a deploy, so no manual migration step is needed. `npm run db:migrate`
+  does the same from your machine if you prefer; both use Wrangler's `d1_migrations` table.
+- **Photos**: R2 binding `PHOTOS` (bucket `vaatika-photos`), private. Photos are compressed in the browser, uploaded
+  through the Worker (JPEG, PNG or WebP only, at most 4 MB, file signature checked) and served back only to a signed-in
+  owner.
+- **Sign-in**: single owner. Set a passphrase as the Worker secret `VAATIKA_PASSWORD`. Signing in exchanges it for an
+  HttpOnly, Secure, SameSite=Strict cookie valid for 90 days. Ten wrong attempts from one address lock it out for 15
+  minutes. Changing the secret signs out every device. Until the secret is set, the app stays in local mode.
+- **Offline**: in cloud mode the app keeps a copy of the garden on the device. Changes made offline are saved there,
+  shown as "Offline, will sync", and pushed when the connection is back.
+
+### One-time setup
+
+1. Cloudflare dashboard, **Storage & databases > D1 > Create database**, name `vaatika`. Put its Database ID in
+   `wrangler.jsonc` as `database_id`. (Wrangler can also create it on deploy through automatic provisioning, but the
+   default Workers Builds token has no D1 permission, so creating it once by hand is the reliable path.)
+2. **R2**: enable R2 on the account once (R2 > Overview). The `vaatika-photos` bucket is created on the next deploy, or
+   create it by hand under R2 > Create bucket.
+3. **Workers & Pages > vaatika > Settings > Variables and secrets > Add**: type **Secret**, name `VAATIKA_PASSWORD`,
+   value your passphrase. Secrets survive deploys.
+4. Deploy (merge to `main`). Open the site, sign in, and if you used local mode before, choose **Settings > Move it to
+   the cloud**. Photos from local mode are uploaded to R2 as part of that move.
 
 ## Deploying
 
-The app is a static SPA served by Cloudflare Workers static assets (`wrangler.jsonc`). Security headers and caching live in
-`public/_headers`.
-
-```bash
-VITE_SUPABASE_URL=... VITE_SUPABASE_ANON_KEY=... npm run deploy
-```
-
 `wrangler deploy` runs `npm run build` itself (the `build` block in `wrangler.jsonc`), so Cloudflare Workers Builds needs
-no build command. To deploy from GitHub, connect the repository to a Worker named `vaatika` (Workers & Pages, Create,
-Import a repository) with deploy command `npx wrangler deploy`, and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
-under Settings, Build, Variables and secrets. They are read at build time, not at runtime.
+no build command. The repository is connected to the Worker `vaatika` with deploy command `npx wrangler deploy`;
+every push to `main` deploys. Security headers and caching for the static app live in `public/_headers`.
 
 Fallback: `.github/workflows/deploy.yml` deploys with `wrangler deploy` from GitHub Actions. It is off by default so it
 never double-deploys alongside Workers Builds. To use it, add repository secrets `CLOUDFLARE_API_TOKEN` (template "Edit
-Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID`, optional variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`,
-then either run it manually or set the repository variable `DEPLOY_FROM_ACTIONS` to `true` (and disconnect Workers Builds).
+Cloudflare Workers", plus D1 Edit) and `CLOUDFLARE_ACCOUNT_ID`, then either run it manually or set the repository
+variable `DEPLOY_FROM_ACTIONS` to `true` (and disconnect Workers Builds).
 
 ## Architecture
 
-React 19, TypeScript, Vite. Supabase Postgres with row level security scoped per garden, magic-link auth and private photo
-storage. The client keeps the garden in memory and saves through one transactional RPC (`apply_garden_changes`) that receives
-only the rows that changed. See [docs/database.md](docs/database.md) and the
-[production readiness report](docs/production-readiness.md).
+React 19, TypeScript, Vite on the front end; a Cloudflare Worker (`worker/`) with D1 and R2 behind it. The client keeps the
+garden in memory and saves by sending only the rows that changed to `POST /api/sync`, which applies them in one D1
+transaction. See [docs/database.md](docs/database.md) and the [production readiness report](docs/production-readiness.md).

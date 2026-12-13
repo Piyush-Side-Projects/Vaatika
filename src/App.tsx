@@ -1,5 +1,4 @@
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
 import {
   BookOpen,
   CalendarCheck,
@@ -14,8 +13,8 @@ import {
 } from 'lucide-react';
 import { errorText, today, type Garden, type GardenSettings } from './model';
 import { tasks } from './care-engine';
-import { CloudStore, LocalStore, type GardenStore } from './data/store';
-import { supabase } from './data/supabase';
+import { CloudStore, LocalStore, OfflineError, type GardenStore } from './data/store';
+import { api } from './data/api';
 import { Brand, BrandMark } from './ui/Brand';
 import { TodayPage } from './pages/TodayPage';
 import { PlantsPage } from './pages/PlantsPage';
@@ -145,41 +144,54 @@ function Splash({ text = 'Opening your garden…' }: { text?: string }) {
 
 /** Chooses local or cloud storage and gates the app behind sign-in when cloud sync is configured. */
 export function Root() {
-  const [session, setSession] = useState<Session | null | undefined>(supabase ? undefined : null);
-  const [store, setStore] = useState<GardenStore | null>(supabase ? null : new LocalStore());
-  const [error, setError] = useState('');
+  const [store, setStore] = useState<GardenStore | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
 
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+  const open = useCallback(async () => {
+    const session = await api.session();
+    if (!session) {
+      // No API reachable. Offline with a synced copy from an earlier visit: use it.
+      const cloud = new CloudStore();
+      setStore(localStorage.getItem('vaatika.cloud') ? cloud : new LocalStore());
+    } else if (!session.enabled) setStore(new LocalStore());
+    else if (!session.signedIn) setNeedsLogin(true);
+    else {
+      setNeedsLogin(false);
+      setStore(new CloudStore());
+    }
   }, []);
   useEffect(() => {
-    if (!supabase || !session) return setStore(supabase ? null : new LocalStore());
-    CloudStore.open(supabase, session.user).then(setStore, (e) => setError(errorText(e)));
-  }, [session?.user.id]);
+    void open();
+  }, [open]);
 
-  if (error) return <Splash text={`Could not open your garden: ${error}`} />;
-  if (supabase && session === undefined) return <Splash />;
-  if (supabase && !session) return <LoginPage supabase={supabase} />;
+  if (needsLogin) return <LoginPage onSignedIn={open} />;
   if (!store) return <Splash />;
   return (
     <Ledger
       key={store.mode}
       store={store}
-      email={session?.user.email}
-      signOut={supabase ? () => void supabase?.auth.signOut() : undefined}
+      signOut={
+        store instanceof CloudStore
+          ? async () => {
+              await store.sync().catch(() => undefined);
+              await api.logout();
+              store.clear();
+              window.location.reload();
+            }
+          : undefined
+      }
     />
   );
 }
 
-type Sync = 'local' | 'saved' | 'saving' | 'error';
+type Sync = 'local' | 'saved' | 'saving' | 'offline' | 'error';
 
-function Ledger({ store, email, signOut }: { store: GardenStore; email?: string; signOut?: () => void }) {
+function Ledger({ store, signOut }: { store: GardenStore; signOut?: () => void }) {
   const [data, setData] = useState<{ garden: Garden; settings: GardenSettings } | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [sync, setSync] = useState<Sync>(store.mode === 'cloud' ? 'saved' : 'local');
+  const [sync, setSync] = useState<Sync>(
+    store.mode === 'cloud' ? (store.offline ? 'offline' : 'saved') : 'local',
+  );
   const [syncError, setSyncError] = useState('');
   const [care, setCare] = useState<CareRequest | null>(null);
   const [route, go] = useRoute();
@@ -189,6 +201,7 @@ function Ledger({ store, email, signOut }: { store: GardenStore; email?: string;
   useEffect(() => {
     store.load().then(
       (d) => {
+        if (store.offline) setSync('offline');
         latest.current = d.garden;
         setData(d);
       },
@@ -202,13 +215,20 @@ function Ledger({ store, email, signOut }: { store: GardenStore; email?: string;
       store.save(next).then(
         () => latest.current === next && setSync(store.mode === 'cloud' ? 'saved' : 'local'),
         (e) => {
-          setSync('error');
+          setSync(e instanceof OfflineError ? 'offline' : 'error');
           setSyncError(errorText(e));
         },
       );
     },
     [store],
   );
+  // Back online: push whatever was saved on this device meanwhile.
+  useEffect(() => {
+    if (store.mode !== 'cloud') return;
+    const retry = () => latest.current && persist(latest.current);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [store, persist]);
   const save = useCallback(
     (next: Garden) => {
       latest.current = next;
@@ -221,7 +241,7 @@ function Ledger({ store, email, signOut }: { store: GardenStore; email?: string;
     (settings: GardenSettings) => {
       setData((d) => (d ? { ...d, settings } : d));
       store.saveSettings(settings).catch((e) => {
-        setSync('error');
+        setSync(e instanceof OfflineError ? 'offline' : 'error');
         setSyncError(errorText(e));
       });
     },
@@ -240,9 +260,13 @@ function Ledger({ store, email, signOut }: { store: GardenStore; email?: string;
   const { garden: g, settings } = data;
   const dueCount = tasks(g, today(), 0).filter((t) => t.due <= today()).length;
   const page = PAGES.find((p) => p.id === route.page);
-  const syncLabel = { local: 'Saved on this device', saved: 'Synced', saving: 'Saving…', error: 'Not saved' }[
-    sync
-  ];
+  const syncLabel = {
+    local: 'Saved on this device',
+    saved: 'Synced',
+    saving: 'Saving…',
+    offline: 'Offline, will sync',
+    error: 'Not saved',
+  }[sync];
 
   const nav = (ids: string[], className = 'nav-item') =>
     ids.map((id) => {
@@ -329,7 +353,6 @@ function Ledger({ store, email, signOut }: { store: GardenStore; email?: string;
             theme={theme}
             setTheme={setTheme}
             store={store}
-            email={email}
             signOut={signOut}
           />
         )}

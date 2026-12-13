@@ -234,6 +234,9 @@ img {
 .sync[data-state='error']::before {
   background: #e5785a;
 }
+.sync[data-state='offline']::before {
+  background: var(--turmeric);
+}
 .sync[data-state='local']::before {
   background: #c9b9a0;
 }

@@ -1,4 +1,4 @@
-// Maps the in-memory Garden to Supabase table rows and back, and computes the
+// Maps the in-memory Garden to database table rows (D1) and back, and computes the
 // minimal change set between two snapshots. Pure functions, no network access.
 import type { Garden, Photo, Plant } from '../model.ts';
 

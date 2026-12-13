@@ -5,7 +5,7 @@ export default defineConfig({
     sourcemap: 'hidden',
     rollupOptions: {
       output: {
-        manualChunks: { react: ['react', 'react-dom'], supabase: ['@supabase/supabase-js'] },
+        manualChunks: { react: ['react', 'react-dom'] },
       },
       onwarn(warning, warn) {
         // lucide-react ships "use client" directives, which are meaningless in a SPA build.
