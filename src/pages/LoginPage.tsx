@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Mail } from 'lucide-react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { BrandMark } from '../ui/Brand';
 import { errorText } from '../model';
+import { api } from '../data/api';
 
-/** Passwordless sign-in: Supabase emails a one-time link. */
-export function LoginPage({ supabase }: { supabase: SupabaseClient }) {
-  const [email, setEmail] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+/** Owner sign-in: the passphrase set as the VAATIKA_PASSWORD secret on the Worker. */
+export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   return (
     <div className="auth">
@@ -24,46 +23,35 @@ export function LoginPage({ supabase }: { supabase: SupabaseClient }) {
           className="card"
           onSubmit={async (e) => {
             e.preventDefault();
-            setState('sending');
+            setBusy(true);
             setError('');
-            const { error } = await supabase.auth.signInWithOtp({
-              email: email.trim(),
-              options: { emailRedirectTo: window.location.origin },
-            });
-            if (error) {
-              setError(errorText(error));
-              setState('idle');
-            } else setState('sent');
+            try {
+              await api.login(password);
+              onSignedIn();
+            } catch (err) {
+              setError(errorText(err));
+              setBusy(false);
+            }
           }}
         >
           <h2 style={{ fontSize: 26, fontWeight: 500 }}>Sign in</h2>
-          {state === 'sent' ? (
-            <p className="banner" role="status">
-              <Mail size={18} aria-hidden="true" /> Check {email} for a sign-in link. You can close this tab.
+          <p className="muted">Enter your garden passphrase. This device stays signed in for 90 days.</p>
+          <label className="field">
+            Passphrase
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="alert">
+              {error}
             </p>
-          ) : (
-            <>
-              <p className="muted">We'll email you a link. No password needed.</p>
-              <label className="field">
-                Email
-                <input
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </label>
-              {error && (
-                <p role="alert" className="alert">
-                  {error}
-                </p>
-              )}
-              <button disabled={state === 'sending'}>
-                {state === 'sending' ? 'Sending…' : 'Email me a link'}
-              </button>
-            </>
           )}
+          <button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
       </main>
     </div>

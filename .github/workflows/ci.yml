@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run typecheck
-      # Unit tests plus database tests: migrations, row level security and sync run against in-memory Postgres (PGlite).
+      # Unit tests plus API tests: the Worker runs against the D1 migrations on node:sqlite and an in-memory R2.
       - run: npm test
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high

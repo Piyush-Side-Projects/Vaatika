@@ -1,8 +1,10 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "vaatika",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-13",
   "workers_dev": true,
+  "observability": { "enabled": true },
   // Build before every `wrangler deploy`, so Cloudflare Workers Builds works even
   // when the dashboard "Build command" is left empty (otherwise ./dist is missing).
   "build": {
@@ -10,6 +12,19 @@
   },
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
+    // The API must reach the Worker instead of the single-page-app fallback.
+    "run_worker_first": ["/api/*"],
   },
+  // Everything, photos included, lives in this one D1 database (created in the
+  // dashboard). The Worker applies ./migrations itself on its first request.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vaatika",
+      "database_id": "c8725c45-5188-4913-82eb-20f80fdad7ea",
+      "migrations_dir": "migrations",
+    },
+  ],
 }

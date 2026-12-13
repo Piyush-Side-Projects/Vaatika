@@ -1,0 +1,19 @@
+// Worker entry: /api/* goes to the API, everything else to the static app in ./dist.
+import { handle } from './api.ts';
+import type { Env } from './types.ts';
+import init from '../migrations/0001_init.sql';
+import photoFiles from '../migrations/0002_photo_files.sql';
+
+// Add new migration files here as well as in ./migrations, in order.
+const MIGRATIONS = [
+  { name: '0001_init.sql', sql: init },
+  { name: '0002_photo_files.sql', sql: photoFiles },
+];
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api' || pathname.startsWith('/api/')) return handle(request, env, MIGRATIONS);
+    return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
+  },
+};

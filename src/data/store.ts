@@ -1,12 +1,14 @@
-// Persistence. LocalStore keeps everything in this browser; CloudStore syncs to
-// Supabase through one transactional RPC per save.
-import type { SupabaseClient, User } from '@supabase/supabase-js';
+// Persistence. LocalStore keeps everything in this browser; CloudStore syncs to the
+// Vaatika Worker (Cloudflare D1) and keeps a local copy so it works offline.
 import { empty, today, uid, type Garden, type GardenSettings, type Photo } from '../model.ts';
 import { TABLES, diff, fromRows, isEmpty, toRows, type Rows } from './rows.ts';
 import { blobToDataUrl, compressImage } from './image.ts';
+import { api, chunkChanges, isNetworkError, photoUrl } from './api.ts';
 
 export interface GardenStore {
   readonly mode: 'local' | 'cloud';
+  /** Cloud only: true while changes are saved on this device but not yet on the server. */
+  readonly offline?: boolean;
   load(): Promise<{ garden: Garden; settings: GardenSettings }>;
   save(next: Garden): Promise<void>;
   saveSettings(settings: GardenSettings): Promise<void>;
@@ -60,106 +62,148 @@ export class LocalStore implements GardenStore {
   }
 }
 
-const PAGE = 1000;
 const emptyRows = () => Object.fromEntries(TABLES.map((t) => [t, []])) as unknown as Rows;
+const CACHE_KEY = 'vaatika.cloud';
+
+/** Thrown when a change could not reach the server; it is kept on this device and retried. */
+export class OfflineError extends Error {
+  constructor() {
+    super('You are offline. Changes are kept on this device and will sync when you reconnect.');
+  }
+}
+
+type Cache = {
+  gardenId: string;
+  /** What the server is known to hold. */
+  synced: Rows;
+  /** What this device holds, including changes not yet synced. */
+  garden: Garden;
+  settings: GardenSettings;
+  settingsPending?: boolean;
+};
+
+const dataUrlToBlob = (url: string) => {
+  const [meta, data] = url.split(',');
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: meta.slice(5).split(';')[0] || 'image/jpeg' });
+};
 
 export class CloudStore implements GardenStore {
   readonly mode = 'cloud' as const;
-  private synced: Rows = emptyRows();
+  offline = false;
+  private cache: Cache | null;
   private queue: Promise<void> = Promise.resolve();
-  private constructor(
-    private sb: SupabaseClient,
-    readonly gardenId: string,
-    private settings: GardenSettings,
-  ) {}
 
-  /** Open the user's first garden, creating one on first sign-in. */
-  static async open(sb: SupabaseClient, user: User): Promise<CloudStore> {
-    const { data, error } = await sb
-      .from('gardens')
-      .select('id,name,place_name,latitude,longitude')
-      .order('created_at')
-      .limit(1);
-    if (error) throw error;
-    let row = data?.[0];
-    if (!row) {
-      const id = uid();
-      // No RETURNING: the read policy is evaluated before the row is visible.
-      const created = await sb.from('gardens').insert({ id, name: DEFAULT_SETTINGS.name, owner_id: user.id });
-      if (created.error) throw created.error;
-      row = { id, name: DEFAULT_SETTINGS.name, place_name: null, latitude: null, longitude: null };
+  constructor(private storage: Storage = localStorage) {
+    try {
+      this.cache = JSON.parse(storage.getItem(CACHE_KEY) || 'null');
+    } catch {
+      this.cache = null;
     }
-    return new CloudStore(sb, row.id, {
-      name: row.name,
-      placeName: row.place_name ?? undefined,
-      latitude: row.latitude ?? undefined,
-      longitude: row.longitude ?? undefined,
-    });
   }
 
-  private async fetchAll(table: string) {
-    const rows: Record<string, never>[] = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await this.sb
-        .from(table)
-        .select('*')
-        .eq('garden_id', this.gardenId)
-        .range(from, from + PAGE - 1);
-      if (error) throw error;
-      rows.push(...(data as Record<string, never>[]));
-      if (!data || data.length < PAGE) return rows;
+  private write(cache: Cache) {
+    this.cache = cache;
+    try {
+      this.storage.setItem(CACHE_KEY, JSON.stringify(cache));
+    } catch {
+      // Out of space: the server copy is still authoritative, so carry on without a local copy.
+    }
+  }
+
+  /** Push changes made on this device that the server has not seen yet. */
+  private async flush() {
+    const c = this.cache;
+    if (!c) return;
+    // Photos added in local mode or offline (data URLs) are uploaded to the server before their
+    // rows sync. The photo objects are updated in place so the app's state picks up the path.
+    for (const p of c.garden.plants)
+      for (const ph of p.photos || [])
+        if (!ph.path && ph.url.startsWith('data:')) {
+          const { path } = await api.uploadPhoto(dataUrlToBlob(ph.url));
+          Object.assign(ph, { id: ph.id || uid(), path, url: photoUrl(path) });
+        }
+    const target = toRows(c.garden, c.gardenId);
+    const changes = diff(c.synced, target);
+    if (!isEmpty(changes)) for (const piece of chunkChanges(changes)) await api.sync(piece);
+    if (c.settingsPending) await api.saveGarden(c.settings);
+    this.write({ ...c, synced: target, settingsPending: false });
+  }
+
+  private async run<T>(fn: () => Promise<T>): Promise<T> {
+    const p = this.queue.then(fn);
+    this.queue = p.then(
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      const result = await p;
+      this.offline = false;
+      return result;
+    } catch (e) {
+      if (isNetworkError(e)) {
+        this.offline = true;
+        throw new OfflineError();
+      }
+      throw e;
     }
   }
 
   async load() {
-    const entries = await Promise.all(TABLES.map(async (t) => [t, await this.fetchAll(t)] as const));
-    const garden = fromRows(Object.fromEntries(entries) as unknown as Rows);
-    this.synced = toRows(garden, this.gardenId);
-    const paths = garden.plants.flatMap((p) => (p.photos || []).map((ph) => ph.path!)).filter(Boolean);
-    if (paths.length) {
-      const { data } = await this.sb.storage.from('plant-photos').createSignedUrls(paths, 60 * 60 * 12);
-      const urls = new Map((data || []).map((d) => [d.path, d.signedUrl]));
-      for (const p of garden.plants) for (const ph of p.photos || []) ph.url = urls.get(ph.path!) || '';
+    try {
+      return await this.run(async () => {
+        await this.flush();
+        const { garden: row, rows } = await api.garden();
+        const garden = fromRows(rows);
+        for (const p of garden.plants) for (const ph of p.photos || []) ph.url = photoUrl(ph.path!);
+        const settings: GardenSettings = {
+          name: row.name,
+          placeName: row.place_name ?? undefined,
+          latitude: row.latitude ?? undefined,
+          longitude: row.longitude ?? undefined,
+        };
+        this.write({ gardenId: row.id, synced: toRows(garden, row.id), garden, settings });
+        return { garden: structuredClone(garden), settings };
+      });
+    } catch (e) {
+      // Offline with a copy from an earlier visit: open that, sync later.
+      if (e instanceof OfflineError && this.cache)
+        return { garden: structuredClone(this.cache.garden), settings: this.cache.settings };
+      throw e;
     }
-    return { garden, settings: this.settings };
   }
 
   /** Saves are serialised; each one sends only what changed since the last successful sync. */
   save(next: Garden) {
-    const run = this.queue.then(async () => {
-      const target = toRows(next, this.gardenId);
-      const changes = diff(this.synced, target);
-      if (isEmpty(changes)) return;
-      const { error } = await this.sb.rpc('apply_garden_changes', { g: this.gardenId, changes });
-      if (error) throw new Error(error.message);
-      this.synced = target;
-    });
-    this.queue = run.catch(() => undefined);
-    return run;
+    if (!this.cache) return Promise.reject(new Error('Garden not loaded'));
+    this.write({ ...this.cache, garden: next });
+    return this.run(() => this.flush());
   }
 
-  async saveSettings(s: GardenSettings) {
-    const { error } = await this.sb
-      .from('gardens')
-      .update({
-        name: s.name,
-        place_name: s.placeName ?? null,
-        latitude: s.latitude ?? null,
-        longitude: s.longitude ?? null,
-      })
-      .eq('id', this.gardenId);
-    if (error) throw new Error(error.message);
-    this.settings = s;
+  saveSettings(settings: GardenSettings) {
+    if (!this.cache) return Promise.reject(new Error('Garden not loaded'));
+    this.write({ ...this.cache, settings, settingsPending: true });
+    return this.run(() => this.flush());
   }
 
   async addPhoto(file: File): Promise<Photo> {
     const blob = await compressImage(file);
-    const id = uid();
-    const path = `${this.gardenId}/${id}.jpg`;
-    const { error } = await this.sb.storage
-      .from('plant-photos')
-      .upload(path, blob, { contentType: 'image/jpeg' });
-    if (error) throw new Error(error.message);
-    return { id, date: today(), path, url: URL.createObjectURL(blob) };
+    if (this.offline || !navigator.onLine) {
+      // Keep it inline for now; flush() uploads it once the connection is back.
+      return { id: uid(), date: today(), url: await blobToDataUrl(blob) };
+    }
+    const { path } = await this.run(() => api.uploadPhoto(blob));
+    return { id: uid(), date: today(), path, url: photoUrl(path) };
+  }
+
+  /** Push anything still pending. */
+  sync() {
+    return this.run(() => this.flush());
+  }
+
+  /** Forget the local copy, e.g. on sign-out on a shared device. */
+  clear() {
+    this.storage.removeItem(CACHE_KEY);
+    this.cache = null;
   }
 }

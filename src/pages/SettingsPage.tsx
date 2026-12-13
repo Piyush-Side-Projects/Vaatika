@@ -73,7 +73,6 @@ export function SettingsPage({
   theme,
   setTheme,
   store,
-  email,
   signOut,
 }: {
   garden: Garden;
@@ -83,7 +82,6 @@ export function SettingsPage({
   theme: Theme;
   setTheme: (t: Theme) => void;
   store: GardenStore;
-  email?: string;
   signOut?: () => void;
 }) {
   const [message, setMessage] = useState('');
@@ -233,7 +231,8 @@ export function SettingsPage({
           {store.mode === 'cloud' ? (
             <>
               <p style={{ marginBottom: 12 }}>
-                Signed in as {email}. Your ledger syncs to the cloud and works on any device.
+                Signed in. Your ledger syncs to your Cloudflare database and works on any device, and offline
+                on this one.
               </p>
               <button className="btn-quiet" onClick={signOut}>
                 <LogOut size={16} aria-hidden="true" /> Sign out
@@ -242,7 +241,7 @@ export function SettingsPage({
           ) : (
             <p>
               Cloud sync is not configured, so data stays in this browser only. Export backups regularly. See
-              the README for connecting Supabase.
+              the README for turning on sync with Cloudflare D1.
             </p>
           )}
         </article>

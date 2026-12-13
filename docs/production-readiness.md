@@ -11,38 +11,38 @@ change wires up the database, adds weather advice and plant suggestions, redesig
 
 ## Findings and status
 
-| Area | Finding | Status |
-| --- | --- | --- |
-| Database | Supabase schema existed but was never applied; app used only `localStorage`. Schema lacked standalone expenses, growth/harvest records, product use on sprays; an audit trigger would have double-counted stock. | ✅ Migration `007` aligns schema; sync client, local fallback, seed data |
-| Data integrity | Multi-table saves could fail halfway. | ✅ One transactional RPC per save; invalid rows roll back everything |
-| Auth | No sign-in. | ✅ Magic-link sign-in via Supabase Auth; first garden created on first login |
-| Authorization | RLS present but `care_activities` and `stock_movements` had no write path. | ✅ Policies added; tests prove strangers see nothing and viewers can't write |
-| Photos | Stored as base64 in `localStorage` (about 5 MB cap; a few photos fill it). | ✅ Compressed in browser; private storage bucket in cloud mode |
-| Weather | None. | ✅ Open-Meteo forecast (no key) with care advice; cached for an hour |
-| Plant suggestions | 11-item dropdown. | ✅ Typeahead: partial-word matching over a 63-plant care guide plus ~430-plant name directory (English/Hindi/botanical), typo tolerance, garden matches, live iNaturalist lookup with GBIF fallback |
-| Error handling | Errors shown as raw `Error: …` strings; a render error blanked the app. | ✅ Readable messages, error boundary, save-failure banner with retry, unsaved-changes warning |
-| Validation | Good in domain logic; care could not be backdated. | ✅ Care date picker with future-date guard; DB check constraints mirror client rules |
-| Backups | Export only. | ✅ Export and validated restore; move local data to cloud. ⬜ Scheduled DB backups need Supabase Pro (PITR) or a cron `pg_dump` |
-| Security headers | None. | ✅ CSP (no inline scripts), HSTS, nosniff, referrer and permissions policy in `public/_headers` |
-| Secrets/config | No env template. | ✅ `.env.example`; only the public anon key ships to the browser |
-| Tests | 32 unit tests; no DB tests. | ✅ 57 tests incl. migrations, RLS, sync round trip, seed, suggestions, weather. ⬜ Browser end-to-end tests |
-| CI | `npm install`, no lockfile use, no type or format check. | ✅ `npm ci`, format, typecheck, tests, build, `npm audit` |
-| Code quality | Components were single-line minified blocks. | ✅ Prettier formatting enforced in CI; new code split into `data/`, `pages/`, `ui/` |
-| Accessibility | Many inputs had no labels; no focus styles; no skip link. | ✅ Labels, focus ring, skip link, ARIA combobox, native `<dialog>`, reduced motion. 🟡 Older feature screens could use a full audit |
-| Performance | Fine for one garden. | ✅ Fonts self-hosted, vendor chunks, hashed assets cached for a year; paginated loads. ⬜ Lazy-load rarely used pages |
-| PWA | Mentioned in README, not implemented. | ✅ Manifest, icon, service worker for offline shell. ⬜ Offline write queue |
-| Time zones | Mix of India time and UTC for "today". | ✅ All "today" checks use India time |
-| Monitoring | None. | ⬜ Add Sentry (free tier) or Cloudflare Workers analytics |
-| Notifications | Tables exist; no delivery. | ⬜ Scheduled function to send web push or email for due care |
-| Multi-user | Membership table exists; no invite UI. | ⬜ Invite by email |
-| Concurrency | Last write wins across devices; stock computed in client. | ⬜ `updated_at` conflict check; server-side stock RPC |
+| Area              | Finding                                                                        | Status                                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database          | A Supabase schema existed but was never applied; app used only `localStorage`. | ✅ Cloudflare D1 schema (`migrations/0001_init.sql`) matching the app's model, applied by the Worker on first request; sync API; local fallback                                                     |
+| Data integrity    | Multi-table saves could fail halfway.                                          | ✅ One D1 batch (transaction) per save; invalid rows roll back everything; column allow list                                                                                                        |
+| Auth              | No sign-in.                                                                    | ✅ Single-owner passphrase (Worker secret) exchanged for an HttpOnly SameSite=Strict cookie; rate-limited; CSRF header check                                                                        |
+| Authorization     | No server.                                                                     | ✅ Every API route except session and login needs the cookie; rows of another garden are rejected; photos served only to the owner                                                                  |
+| Photos            | Stored as base64 in `localStorage` (about 5 MB cap; a few photos fill it).     | ✅ Compressed in browser to ~300 KB; stored in D1 in cloud mode with type, size and signature checks; local photos uploaded on move to cloud. 🟡 Shares D1's 500 MB free limit                      |
+| Weather           | None.                                                                          | ✅ Open-Meteo forecast (no key) with care advice; cached for an hour                                                                                                                                |
+| Plant suggestions | 11-item dropdown.                                                              | ✅ Typeahead: partial-word matching over a 63-plant care guide plus ~430-plant name directory (English/Hindi/botanical), typo tolerance, garden matches, live iNaturalist lookup with GBIF fallback |
+| Error handling    | Errors shown as raw `Error: …` strings; a render error blanked the app.        | ✅ Readable messages, error boundary, save-failure banner with retry, unsaved-changes warning                                                                                                       |
+| Validation        | Good in domain logic; care could not be backdated.                             | ✅ Care date picker with future-date guard; DB check constraints mirror client rules                                                                                                                |
+| Backups           | Export only.                                                                   | ✅ Export and validated restore; move local data to cloud; D1 Time Travel keeps 30 days of point-in-time restore (7 on the free plan), photos included                                              |
+| Security headers  | None.                                                                          | ✅ CSP (no inline scripts), HSTS, nosniff, referrer and permissions policy in `public/_headers`                                                                                                     |
+| Secrets/config    | No env template.                                                               | ✅ No build-time config; the only secret is `VAATIKA_PASSWORD`, kept server-side                                                                                                                    |
+| Tests             | 32 unit tests; no DB tests.                                                    | ✅ 69 tests incl. migrations, auth, CSRF, sync round trip, rollback, photos, suggestions, weather. ⬜ Browser end-to-end tests in CI                                                                |
+| CI                | `npm install`, no lockfile use, no type or format check.                       | ✅ `npm ci`, format, typecheck, tests, build, `npm audit`                                                                                                                                           |
+| Code quality      | Components were single-line minified blocks.                                   | ✅ Prettier formatting enforced in CI; new code split into `data/`, `pages/`, `ui/`                                                                                                                 |
+| Accessibility     | Many inputs had no labels; no focus styles; no skip link.                      | ✅ Labels, focus ring, skip link, ARIA combobox, native `<dialog>`, reduced motion. 🟡 Older feature screens could use a full audit                                                                 |
+| Performance       | Fine for one garden.                                                           | ✅ Fonts self-hosted, vendor chunks, hashed assets cached for a year; paginated loads. ⬜ Lazy-load rarely used pages                                                                               |
+| PWA               | Mentioned in README, not implemented.                                          | ✅ Manifest, icon, service worker for offline shell; offline edits kept on the device and synced on reconnect                                                                                       |
+| Time zones        | Mix of India time and UTC for "today".                                         | ✅ All "today" checks use India time                                                                                                                                                                |
+| Monitoring        | None.                                                                          | 🟡 Workers observability (logs) turned on in `wrangler.jsonc`. ⬜ Alerts                                                                                                                            |
+| Notifications     | None.                                                                          | ⬜ Cron Trigger on the Worker to send web push or email for due care                                                                                                                                |
+| Multi-user        | Single owner.                                                                  | ⬜ Per-person sign-in (Cloudflare Access or email codes) and roles                                                                                                                                  |
+| Concurrency       | Last write wins across devices; stock computed in client.                      | ⬜ `updated_at` conflict check; server-side stock endpoint                                                                                                                                          |
 
 ## Before going live (checklist)
 
-1. Create the Supabase project, `supabase db push`, set Site URL and redirect URLs.
-2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the build, then `npm run deploy`.
-3. Turn on Supabase's leaked-password and rate-limit defaults; set a custom SMTP sender so magic links don't hit spam.
-4. Export a backup weekly until automated backups are in place.
+1. Create the D1 database `vaatika` and put its ID in `wrangler.jsonc` (done).
+2. Add the Worker secret `VAATIKA_PASSWORD` (a long passphrase).
+3. Deploy, sign in, and move any local data to the cloud from Settings.
+4. Export a backup now and then; D1 Time Travel covers the last 7 days on the free plan.
 
 ## Ideas for later
 
