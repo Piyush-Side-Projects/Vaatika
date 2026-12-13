@@ -94,6 +94,15 @@ export function syncStatements(db: D1Database, gardenId: string, changes: Change
       throw new HttpError(400, `Invalid delete list for ${t}`);
     if (!ids.length) continue;
     if (t === 'care_skips') throw new HttpError(400, 'Skips are removed with their rule');
+    if (t === 'plants')
+      // Keep purchases of a deleted plant, but unlink them so the delete does not break the reference.
+      out.push(
+        db
+          .prepare(
+            'UPDATE purchases SET plant_id = NULL WHERE garden_id = ?1 AND plant_id IN (SELECT value FROM json_each(?2))',
+          )
+          .bind(gardenId, JSON.stringify(ids)),
+      );
     out.push(
       db
         .prepare(`DELETE FROM ${t} WHERE garden_id = ?1 AND id IN (SELECT value FROM json_each(?2))`)

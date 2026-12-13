@@ -7,13 +7,15 @@ weather-aware care advice, an inventory of what you bought and used, and a map o
 
 - **Today**: 4-day forecast for your city (Open-Meteo), advice on what the weather means for pots (hold watering before rain,
   no spraying in wind, heatwave and cold warnings, fungal risk), care due, and recent activity.
-- **Plants**: profile, age in the garden, one-tap care logging (water, fertilize, spray, prune, repot, harvest), reminders,
-  care history, photos and a plant guide.
+- **Plants**: an illustration for each plant (Vaatika's own flat icon set, chosen by guide entry, then name, then kind;
+  your latest photo replaces it), profile, age in the garden, one-tap care logging (water, fertilize, spray, prune,
+  repot, harvest), reminders, care history, photos and a plant guide. Archive hides a plant but keeps its history;
+  Delete permanently removes it with its care history, reminders and photos (linked purchases stay as expenses).
 - **Add plant suggestions**: type any part of a name in English, Hindi or Latin (“appl”, “anaar”, “bhindi”, “Aegle”) and
   get every plant with that word in its name, ranked with prefix matches first and tolerant of typos. Matches come from
   a bundled guide of 60+ rooftop plants (with care defaults), an offline directory of about 430 more fruit, vegetables,
   herbs, flowers and houseplants, plants already in your garden, and a live iNaturalist common-name lookup (GBIF as
-  backup). Picking a guide plant pre-fills species, sun, pot size and a watering reminder.
+  backup). Picking a guide plant pre-fills species, sun and pot size; set reminders under Care plan.
 - **Care plan**: recurring reminders with skip and history-aware due dates.
 - **Journal**: month-by-month care log, diary and pest notes.
 - **Layout**: spots on the roof with each pot placed to scale.

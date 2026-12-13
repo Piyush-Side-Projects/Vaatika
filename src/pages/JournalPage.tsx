@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { Garden } from '../model';
 import { GardenRecords } from '../GardenRecords';
 import { ActivityIcon, activityLabel, ACTIVITIES } from '../ui/icons';
 import { longDate } from '../ui/format';
+import { SearchInput } from '../ui/SearchInput';
 import type { CareRequest } from './CareDialog';
 
 export function JournalPage({
@@ -56,21 +57,16 @@ export function JournalPage({
         <GardenRecords garden={g} save={save} journal />
       ) : (
         <>
-          <div className="toolbar">
-            <div style={{ position: 'relative', flex: '2 1 240px' }}>
-              <Search
-                size={17}
-                aria-hidden="true"
-                style={{ position: 'absolute', left: 12, top: 12, color: 'var(--ink-3)' }}
-              />
+          <div className="filter-bar">
+            <SearchInput>
               <input
+                type="search"
                 aria-label="Search journal"
                 placeholder="Search plants or notes"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                style={{ paddingLeft: 36 }}
               />
-            </div>
+            </SearchInput>
             <select
               aria-label="Filter activity"
               value={activity}

@@ -66,3 +66,19 @@ export function soilMix(litres: number, parts: number[]) {
   const sum = parts.reduce((a, b) => a + b, 0);
   return parts.map((p) => (litres * p) / sum);
 }
+/**
+ * Remove a plant for good, with its care history, reminders, observations and photos.
+ * Purchases tied to it are kept (they are money spent) but no longer point at the plant.
+ */
+export function deletePlant(g: Garden, id: string): Garden {
+  const rules = new Set((g.careRules || []).filter((r) => r.plantId === id).map((r) => r.id));
+  return {
+    ...g,
+    plants: g.plants.filter((p) => p.id !== id),
+    care: g.care.filter((c) => c.plantId !== id),
+    careRules: (g.careRules || []).filter((r) => !rules.has(r.id)),
+    careSkips: (g.careSkips || []).filter((k) => !rules.has(k.slice(0, k.lastIndexOf(':')))),
+    observations: (g.observations || []).filter((o) => o.plantId !== id),
+    expenses: g.expenses.map((e) => (e.plantId === id ? { ...e, plantId: undefined } : e)),
+  };
+}

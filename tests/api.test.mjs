@@ -9,6 +9,7 @@ import { TABLES, diff, fromRows, isEmpty, toRows } from '../src/data/rows.ts';
 import { chunkChanges } from '../src/data/api.ts';
 import { createD1, loadMigrations } from './support/cloudflare.mjs';
 import { sampleGarden } from './support/sample.mjs';
+import { deletePlant } from '../src/garden-tools.ts';
 
 const PASSWORD = 'mango season 2026';
 const ORIGIN = 'https://vaatika.example.workers.dev';
@@ -275,6 +276,39 @@ test('photos are stored in D1, served only to the owner, and removed with their 
   );
   assert.equal((await call(`/api/photos/${path}`)).status, 404);
   assert.equal(env.DB.raw.prepare('SELECT count(*) AS n FROM photo_files').get().n, 0);
+});
+
+test('deleting a plant removes its history and photos but keeps linked purchases', async () => {
+  await signIn();
+  const gid = (await call('/api/garden')).data.garden.id;
+  const path = (
+    await call('/api/photos', { method: 'POST', raw: JPEG, headers: { 'Content-Type': 'image/jpeg' } })
+  ).data.path;
+  const g = sampleGarden();
+  const plantId = g.plants[0].id;
+  g.plants[0].photos = [{ id: crypto.randomUUID(), date: '2026-12-12', path, url: '' }];
+  g.expenses[0].plantId = plantId;
+  assert.equal(
+    (await call('/api/sync', { method: 'POST', body: diff(emptyRows(), toRows(g, gid)) })).status,
+    200,
+  );
+  const next = deletePlant(g, plantId);
+  // Sync exactly as the app does: deletes go in their own request, before any upserts.
+  for (const piece of chunkChanges(diff(toRows(g, gid), toRows(next, gid))))
+    assert.equal(
+      (await call('/api/sync', { method: 'POST', body: piece })).status,
+      200,
+      JSON.stringify(piece),
+    );
+  const back = fromRows((await call('/api/garden')).data.rows);
+  assert.equal(back.plants.length, 0);
+  assert.equal(back.care.length, 0);
+  assert.equal(back.careRules.length, 0);
+  assert.equal(back.careSkips.length, 0);
+  assert.equal(back.observations.length, 0);
+  assert.equal(back.expenses.length, 1);
+  assert.equal(back.expenses[0].plantId, undefined);
+  assert.equal((await call(`/api/photos/${path}`)).status, 404);
 });
 
 test('uploads never synced are cleaned up after a day', async () => {

@@ -1,11 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Search, Sprout, Globe2, Leaf } from 'lucide-react';
+import { Leaf } from 'lucide-react';
 import { Dialog } from '../ui/Dialog';
 import { catalogById, type CatalogPlant } from '../data/catalog';
 import { searchOnline, similarInGarden, suggestPlants, withoutDuplicates, type Suggestion } from '../suggest';
 import { parseProfile, stages } from '../plant-profile';
 import { errorText, today, uid, type Garden, type Plant } from '../model';
-import { validateRule } from '../care-engine';
+import { artFor } from '../plant-art-match';
+import { ArtTile, plantArtKey } from '../ui/PlantAvatar';
+import { SearchInput } from '../ui/SearchInput';
 
 type Draft = {
   name: string;
@@ -84,8 +86,6 @@ function PlantForm({
   onSaved: (id: string) => void;
 }) {
   const [d, setD] = useState<Draft>(() => toDraft(editing, g.zones[0]?.id || ''));
-  const [remind, setRemind] = useState(!editing);
-  const [waterDays, setWaterDays] = useState(3);
   const [error, setError] = useState('');
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
   const picked = d.catalogId ? catalogById.get(d.catalogId) : undefined;
@@ -105,7 +105,6 @@ function PlantForm({
         sunlight: cur.sunlight || c.sun,
         potLitres: cur.potLitres || String(c.potLitres),
       }));
-      setWaterDays(c.waterDays);
     } else if (s.source === 'garden') {
       const p = s.plant;
       setD((cur) => ({
@@ -162,17 +161,6 @@ function PlantForm({
         };
       } else {
         next = { ...g, zones, plants: [...g.plants, { ...parsed, photos: [] }] };
-        if (remind) {
-          const rule = {
-            id: uid(),
-            plantId: id,
-            activity: 'Water',
-            intervalDays: waterDays,
-            startOn: today(),
-          };
-          validateRule(next, rule);
-          next = { ...next, careRules: [...(next.careRules || []), rule] };
-        }
       }
       save(next);
       onSaved(id);
@@ -198,9 +186,9 @@ function PlantForm({
             Already in your garden: {similar.map((p) => p.name).join(', ')}
           </p>
         )}
-        <div className="field-row">
+        <div className="field-grid">
           <label className="field">
-            Species or common type
+            <span className="field-label">Species or common type</span>
             <input
               value={d.species}
               onChange={(e) =>
@@ -219,13 +207,15 @@ function PlantForm({
             />
           </label>
           <label className="field">
-            Variety <small>(optional)</small>
+            <span className="field-label">
+              Variety <small>optional</small>
+            </span>
             <input value={d.variety} onChange={set('variety')} maxLength={120} placeholder="e.g. Bhagwa" />
           </label>
         </div>
-        <div className="field-row">
+        <div className="field-grid field-grid-3">
           <label className="field">
-            Spot
+            <span className="field-label">Spot</span>
             {g.zones.length ? (
               <select value={d.zoneId} onChange={set('zoneId')} required>
                 {g.zones.map((z) => (
@@ -239,11 +229,11 @@ function PlantForm({
             )}
           </label>
           <label className="field">
-            In the garden since
+            <span className="field-label">In the garden since</span>
             <input type="date" value={d.plantedOn} max={today()} onChange={set('plantedOn')} />
           </label>
           <label className="field">
-            Stage
+            <span className="field-label">Stage</span>
             <select value={d.stage} onChange={set('stage')}>
               {stages.map((s) => (
                 <option key={s}>{s}</option>
@@ -251,14 +241,14 @@ function PlantForm({
             </select>
           </label>
         </div>
-        <details>
-          <summary className="field" style={{ cursor: 'pointer' }}>
-            Pot, sun and soil
+        <details className="more-fields">
+          <summary>
+            Pot, sun and soil <small>optional</small>
           </summary>
-          <div className="stack" style={{ marginTop: 12 }}>
-            <div className="field-row">
+          <div className="stack">
+            <div className="field-grid">
               <label className="field">
-                Pot volume (L)
+                <span className="field-label">Pot volume (L)</span>
                 <input
                   type="number"
                   min="0.1"
@@ -269,7 +259,7 @@ function PlantForm({
                 />
               </label>
               <label className="field">
-                Pot diameter (cm)
+                <span className="field-label">Pot diameter (cm)</span>
                 <input
                   type="number"
                   min="0.1"
@@ -280,7 +270,7 @@ function PlantForm({
                 />
               </label>
               <label className="field">
-                Sunlight
+                <span className="field-label">Sunlight</span>
                 <select value={d.sunlight} onChange={set('sunlight')}>
                   <option value="">Unknown</option>
                   <option>Full sun</option>
@@ -289,7 +279,7 @@ function PlantForm({
                 </select>
               </label>
               <label className="field">
-                Soil pH
+                <span className="field-label">Soil pH</span>
                 <input
                   type="number"
                   min="0"
@@ -302,7 +292,7 @@ function PlantForm({
               </label>
             </div>
             <label className="field">
-              Soil mix
+              <span className="field-label">Soil mix</span>
               <input
                 value={d.soilMix}
                 onChange={set('soilMix')}
@@ -313,7 +303,9 @@ function PlantForm({
           </div>
         </details>
         <label className="field">
-          Notes
+          <span className="field-label">
+            Notes <small>optional</small>
+          </span>
           <textarea
             value={d.notes}
             onChange={set('notes')}
@@ -321,22 +313,6 @@ function PlantForm({
             placeholder="Where you bought it, grafted or seed grown, anything worth remembering"
           />
         </label>
-        {!editing && (
-          <label className="check">
-            <input type="checkbox" checked={remind} onChange={(e) => setRemind(e.target.checked)} />
-            Remind me to check watering every
-            <input
-              type="number"
-              min="1"
-              max="60"
-              value={waterDays}
-              onChange={(e) => setWaterDays(Number(e.target.value))}
-              style={{ width: 70 }}
-              aria-label="Days between watering checks"
-            />
-            days
-          </label>
-        )}
         {error && (
           <p role="alert" className="alert">
             {error}
@@ -356,7 +332,7 @@ function PlantForm({
 function PickedCard({ plant: c }: { plant: CatalogPlant }) {
   return (
     <div className="picked">
-      <Sprout size={20} aria-hidden="true" style={{ color: 'var(--sage)', flex: 'none', marginTop: 2 }} />
+      <ArtTile art={artFor({ catalogId: c.id, name: c.name, kind: c.kind })} />
       <div>
         <strong>{c.name}</strong> <em className="muted">{c.scientific}</em>
         <p>{c.guide}</p>
@@ -414,25 +390,30 @@ export function PlantNameField({
     setOpen(false);
   };
   const label = (s: Suggestion) => (s.source === 'online' ? s.name || s.scientific : s.plant.name);
-  const groups: [Suggestion['source'], string, typeof Search][] = [
-    ['catalog', 'With growing guide', Sprout],
-    ['directory', 'More plants', Search],
-    ['garden', 'In your garden', Leaf],
-    ['online', 'From iNaturalist', Globe2],
+  const groups: [Suggestion['source'], string][] = [
+    ['catalog', 'With growing guide'],
+    ['directory', 'More plants'],
+    ['garden', 'In your garden'],
+    ['online', 'From iNaturalist'],
   ];
+  const art = (s: Suggestion) =>
+    s.source === 'catalog'
+      ? artFor({ catalogId: s.plant.id, name: s.plant.name, kind: s.plant.kind })
+      : s.source === 'directory'
+        ? artFor({ name: s.plant.name, species: s.plant.scientific, kind: s.plant.kind })
+        : s.source === 'garden'
+          ? plantArtKey(s.plant)
+          : artFor({ name: s.name || s.scientific });
 
   return (
     <div className="combo">
-      <label className="field" htmlFor={id}>
+      <label className="field-label" htmlFor={id}>
         Plant name
-        <small>Type in English or Hindi, e.g. “anaar”, “tulsi”, “bhindi”</small>
       </label>
-      <div style={{ position: 'relative' }}>
-        <Search
-          size={18}
-          aria-hidden="true"
-          style={{ position: 'absolute', left: 12, top: 11, color: 'var(--ink-3)' }}
-        />
+      <p className="field-hint" id={`${id}-hint`}>
+        Type in English or Hindi, e.g. “anaar”, “tulsi”, “bhindi”
+      </p>
+      <SearchInput>
         <input
           id={id}
           role="combobox"
@@ -443,7 +424,7 @@ export function PlantNameField({
           autoComplete="off"
           required
           maxLength={120}
-          style={{ paddingLeft: 38 }}
+          aria-describedby={`${id}-hint`}
           value={value}
           placeholder="Start typing a plant…"
           onChange={(e) => {
@@ -468,10 +449,10 @@ export function PlantNameField({
             } else if (e.key === 'Escape') setOpen(false);
           }}
         />
-      </div>
+      </SearchInput>
       {open && (items.length > 0 || loading) && (
         <ul className="combo-list" role="listbox" id={`${id}-list`}>
-          {groups.map(([source, title, Icon]) => {
+          {groups.map(([source, title]) => {
             const group = items.map((s, i) => [s, i] as const).filter(([s]) => s.source === source);
             if (!group.length) return null;
             return (
@@ -491,7 +472,7 @@ export function PlantNameField({
                       }}
                       onMouseEnter={() => setActive(i)}
                     >
-                      <Icon size={16} aria-hidden="true" style={{ color: 'var(--sage)', flex: 'none' }} />
+                      <ArtTile art={art(s)} size="sm" />
                       <div>
                         <strong>{label(s)}</strong>
                         <span>
