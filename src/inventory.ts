@@ -1,4 +1,4 @@
-import {uid,today,type Garden,type Product} from './model';
+import {uid,today,type Garden,type Product} from './model.ts';
 const units:Record<string,[string,number]>={g:['mass',1],kg:['mass',1000],ml:['volume',1],L:['volume',1000],pieces:['count',1]};
 export function convert(q:number,from:string,to:string){if(!Number.isFinite(q)||q<=0||!units[from]||!units[to]||units[from][0]!==units[to][0])throw Error('Invalid quantity or incompatible units');return q*units[from][1]/units[to][1]}
 export function purchase(g:Garden,id:string,q:number,unit:string,amount:number,plantId?:string):Garden{
