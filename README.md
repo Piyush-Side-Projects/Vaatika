@@ -25,46 +25,45 @@ weather-aware care advice, an inventory of what you bought and used, and a map o
 ```bash
 npm ci
 npm run dev          # http://localhost:5173, front end only; data stays in this browser
-npm test             # unit tests + API tests (Worker on node:sqlite D1 and in-memory R2)
+npm test             # unit tests + API tests (Worker on a node:sqlite stand-in for D1)
 ```
 
 Without the API the app runs in **local mode**: everything is saved in the browser. Export a backup from Settings.
 
-To run the full stack with a local D1 database and R2 bucket (Wrangler simulates both):
+To run the full stack with a local D1 database (Wrangler simulates it):
 
 ```bash
 echo 'VAATIKA_PASSWORD=pick-a-passphrase' > .dev.vars
 npm run dev:worker   # builds, then serves app + API on http://localhost:8787
 ```
 
-## Cloud sync with Cloudflare D1 and R2
+## Cloud sync with Cloudflare D1
 
-Everything runs in the one `vaatika` Worker: static app from `./dist`, API under `/api/*`, ledger rows in D1, plant
-photos in R2. There is no other account or service.
+Everything runs in the one `vaatika` Worker: static app from `./dist`, API under `/api/*`, and one D1 database for both
+the ledger and plant photos. There is no other account, service or payment method needed.
 
 - **Database**: D1 binding `DB` (database `vaatika`). The schema is in `migrations/`. The Worker applies any migration it
   has not applied yet on its first request after a deploy, so no manual migration step is needed. `npm run db:migrate`
   does the same from your machine if you prefer; both use Wrangler's `d1_migrations` table.
-- **Photos**: R2 binding `PHOTOS` (bucket `vaatika-photos`), private. Photos are compressed in the browser, uploaded
-  through the Worker (JPEG, PNG or WebP only, at most 4 MB, file signature checked) and served back only to a signed-in
-  owner.
+- **Photos**: resized and re-encoded on the device (longest side up to 1600 px, JPEG, aiming for under 300 KB), then
+  stored as a BLOB in D1's `photo_files` table. The Worker accepts only JPEG, PNG or WebP up to 1.5 MB with a valid file
+  signature, and serves photos only to a signed-in owner.
+- **Storage limit**: D1's free plan allows 500 MB per database (5 GB per account). Text records are tiny, so that is
+  roughly 1,500 or more photos at about 300 KB each. Workers Paid raises it to 10 GB per database.
 - **Sign-in**: single owner. Set a passphrase as the Worker secret `VAATIKA_PASSWORD`. Signing in exchanges it for an
   HttpOnly, Secure, SameSite=Strict cookie valid for 90 days. Ten wrong attempts from one address lock it out for 15
   minutes. Changing the secret signs out every device. Until the secret is set, the app stays in local mode.
 - **Offline**: in cloud mode the app keeps a copy of the garden on the device. Changes made offline are saved there,
-  shown as "Offline, will sync", and pushed when the connection is back.
+  shown as "Offline, will sync", and pushed when the connection is back. Photos taken offline are uploaded then too.
 
 ### One-time setup
 
-1. Done: the D1 database `vaatika` exists and its ID is in `wrangler.jsonc`. For a new account: **Storage & databases > D1 > Create database**, name `vaatika`, and put its Database ID in
-   `wrangler.jsonc` as `database_id`. (Wrangler can also create it on deploy through automatic provisioning, but the
-   default Workers Builds token has no D1 permission, so creating it once by hand is the reliable path.)
-2. **R2**: enable R2 on the account once (R2 > Overview). The `vaatika-photos` bucket is created on the next deploy, or
-   create it by hand under R2 > Create bucket.
-3. **Workers & Pages > vaatika > Settings > Variables and secrets > Add**: type **Secret**, name `VAATIKA_PASSWORD`,
+1. Done: the D1 database `vaatika` exists and its ID is in `wrangler.jsonc`. For a new account: **Storage & databases >
+   D1 > Create database**, name `vaatika`, and put its Database ID there.
+2. **Workers & Pages > vaatika > Settings > Variables and secrets > Add**: type **Secret**, name `VAATIKA_PASSWORD`,
    value your passphrase. Secrets survive deploys.
-4. Deploy (merge to `main`). Open the site, sign in, and if you used local mode before, choose **Settings > Move it to
-   the cloud**. Photos from local mode are uploaded to R2 as part of that move.
+3. Deploy (merge to `main`). Open the site, sign in, and if you used local mode before, choose **Settings > Move it to
+   the cloud**. Photos from local mode are uploaded as part of that move.
 
 ## Deploying
 
@@ -79,6 +78,6 @@ variable `DEPLOY_FROM_ACTIONS` to `true` (and disconnect Workers Builds).
 
 ## Architecture
 
-React 19, TypeScript, Vite on the front end; a Cloudflare Worker (`worker/`) with D1 and R2 behind it. The client keeps the
+React 19, TypeScript, Vite on the front end; a Cloudflare Worker (`worker/`) with D1 behind it. The client keeps the
 garden in memory and saves by sending only the rows that changed to `POST /api/sync`, which applies them in one D1
 transaction. See [docs/database.md](docs/database.md) and the [production readiness report](docs/production-readiness.md).

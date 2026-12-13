@@ -1,5 +1,5 @@
-// In-process stand-ins for the D1 and R2 bindings: D1 on node:sqlite (the same
-// SQLite engine family D1 runs), R2 on a Map. Enough for the Worker's API tests.
+// In-process stand-in for the D1 binding on node:sqlite (the same SQLite engine
+// family D1 runs). Enough for the Worker's API tests.
 import { DatabaseSync } from 'node:sqlite';
 import { readdir, readFile } from 'node:fs/promises';
 
@@ -45,28 +45,6 @@ export function createD1() {
         db.exec('ROLLBACK');
         throw e;
       }
-    },
-  };
-}
-
-export function createR2() {
-  const objects = new Map();
-  return {
-    objects,
-    async put(key, value, options) {
-      objects.set(key, { bytes: new Uint8Array(value), type: options?.httpMetadata?.contentType });
-    },
-    async get(key) {
-      const o = objects.get(key);
-      if (!o) return null;
-      return {
-        body: new Blob([o.bytes]).stream(),
-        httpEtag: `"${key}"`,
-        httpMetadata: { contentType: o.type },
-      };
-    },
-    async delete(keys) {
-      for (const k of [].concat(keys)) objects.delete(k);
     },
   };
 }

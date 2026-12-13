@@ -17,15 +17,15 @@ change wires up the database, adds weather advice and plant suggestions, redesig
 | Data integrity    | Multi-table saves could fail halfway.                                          | ✅ One D1 batch (transaction) per save; invalid rows roll back everything; column allow list                                                                                                        |
 | Auth              | No sign-in.                                                                    | ✅ Single-owner passphrase (Worker secret) exchanged for an HttpOnly SameSite=Strict cookie; rate-limited; CSRF header check                                                                        |
 | Authorization     | No server.                                                                     | ✅ Every API route except session and login needs the cookie; rows of another garden are rejected; photos served only to the owner                                                                  |
-| Photos            | Stored as base64 in `localStorage` (about 5 MB cap; a few photos fill it).     | ✅ Compressed in browser; private R2 bucket in cloud mode with type, size and signature checks; local photos uploaded on move to cloud                                                              |
+| Photos            | Stored as base64 in `localStorage` (about 5 MB cap; a few photos fill it).     | ✅ Compressed in browser to ~300 KB; stored in D1 in cloud mode with type, size and signature checks; local photos uploaded on move to cloud. 🟡 Shares D1's 500 MB free limit                      |
 | Weather           | None.                                                                          | ✅ Open-Meteo forecast (no key) with care advice; cached for an hour                                                                                                                                |
 | Plant suggestions | 11-item dropdown.                                                              | ✅ Typeahead: partial-word matching over a 63-plant care guide plus ~430-plant name directory (English/Hindi/botanical), typo tolerance, garden matches, live iNaturalist lookup with GBIF fallback |
 | Error handling    | Errors shown as raw `Error: …` strings; a render error blanked the app.        | ✅ Readable messages, error boundary, save-failure banner with retry, unsaved-changes warning                                                                                                       |
 | Validation        | Good in domain logic; care could not be backdated.                             | ✅ Care date picker with future-date guard; DB check constraints mirror client rules                                                                                                                |
-| Backups           | Export only.                                                                   | ✅ Export and validated restore; move local data to cloud; D1 Time Travel keeps 30 days of point-in-time restore (7 on the free plan). ⬜ Periodic R2 photo backup                                  |
+| Backups           | Export only.                                                                   | ✅ Export and validated restore; move local data to cloud; D1 Time Travel keeps 30 days of point-in-time restore (7 on the free plan), photos included                                              |
 | Security headers  | None.                                                                          | ✅ CSP (no inline scripts), HSTS, nosniff, referrer and permissions policy in `public/_headers`                                                                                                     |
 | Secrets/config    | No env template.                                                               | ✅ No build-time config; the only secret is `VAATIKA_PASSWORD`, kept server-side                                                                                                                    |
-| Tests             | 32 unit tests; no DB tests.                                                    | ✅ 68 tests incl. migrations, auth, CSRF, sync round trip, rollback, photos, suggestions, weather. ⬜ Browser end-to-end tests in CI                                                                |
+| Tests             | 32 unit tests; no DB tests.                                                    | ✅ 69 tests incl. migrations, auth, CSRF, sync round trip, rollback, photos, suggestions, weather. ⬜ Browser end-to-end tests in CI                                                                |
 | CI                | `npm install`, no lockfile use, no type or format check.                       | ✅ `npm ci`, format, typecheck, tests, build, `npm audit`                                                                                                                                           |
 | Code quality      | Components were single-line minified blocks.                                   | ✅ Prettier formatting enforced in CI; new code split into `data/`, `pages/`, `ui/`                                                                                                                 |
 | Accessibility     | Many inputs had no labels; no focus styles; no skip link.                      | ✅ Labels, focus ring, skip link, ARIA combobox, native `<dialog>`, reduced motion. 🟡 Older feature screens could use a full audit                                                                 |
@@ -39,10 +39,10 @@ change wires up the database, adds weather advice and plant suggestions, redesig
 
 ## Before going live (checklist)
 
-1. Create the D1 database `vaatika` and put its ID in `wrangler.jsonc`; enable R2 on the account.
+1. Create the D1 database `vaatika` and put its ID in `wrangler.jsonc` (done).
 2. Add the Worker secret `VAATIKA_PASSWORD` (a long passphrase).
 3. Deploy, sign in, and move any local data to the cloud from Settings.
-4. Export a backup now and then; D1 Time Travel covers the database, not photos.
+4. Export a backup now and then; D1 Time Travel covers the last 7 days on the free plan.
 
 ## Ideas for later
 

@@ -6,7 +6,7 @@
 //   GET  /api/garden          { garden, rows }           the whole ledger as table rows
 //   PUT  /api/garden          { name, placeName, latitude, longitude }
 //   POST /api/sync            { upsert, delete }         one D1 transaction
-//   POST /api/photos          image bytes -> { path }    stored in R2
+//   POST /api/photos          image bytes -> { path }    stored in D1 (photo_files)
 //   GET  /api/photos/<path>   the image
 import { TABLES, type ChangeSet, type Row, type Table } from '../src/data/rows.ts';
 import { COLUMNS } from './columns.ts';
@@ -15,7 +15,9 @@ import { migrate } from './migrate.ts';
 import type { D1Database, D1PreparedStatement, Env, Migration } from './types.ts';
 
 export const MAX_BODY = 4 * 1024 * 1024;
-export const MAX_PHOTO = 4 * 1024 * 1024;
+/** Matches the photo_files check constraint; D1 rows are capped at 2 MB. */
+export const MAX_PHOTO = 1_500_000;
+const ORPHAN_MS = 24 * 60 * 60 * 1000;
 const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const PHOTO_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 const DEFAULT_NAME = 'My rooftop garden';
@@ -133,7 +135,7 @@ async function handleApi(request: Request, env: Env, migrations: Migration[]): P
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
   const method = request.method;
-  const enabled = !!(env.DB && env.PHOTOS && env.VAATIKA_PASSWORD);
+  const enabled = !!(env.DB && env.VAATIKA_PASSWORD);
 
   if (method !== 'GET' && method !== 'HEAD') {
     // CSRF defence on top of the SameSite=Strict cookie: browsers never send this
@@ -149,7 +151,6 @@ async function handleApi(request: Request, env: Env, migrations: Migration[]): P
   }
   if (!enabled) throw new HttpError(503, 'Cloud sync is not configured on this server');
   const db = env.DB!;
-  const photos = env.PHOTOS!;
   const password = env.VAATIKA_PASSWORD!;
   await ensureMigrated(db, migrations);
 
@@ -203,22 +204,22 @@ async function handleApi(request: Request, env: Env, migrations: Migration[]): P
     const changes = (await readJson(request)) as ChangeSet;
     const statements = syncStatements(db, garden.id, changes);
     const removedPhotos = (changes.delete as Record<string, string[]> | undefined)?.plant_photos ?? [];
-    const paths = removedPhotos.length
-      ? (
-          await db
-            .prepare(
-              'SELECT object_path FROM plant_photos WHERE garden_id = ?1 AND id IN (SELECT value FROM json_each(?2))',
-            )
-            .bind(garden.id, JSON.stringify(removedPhotos))
-            .all<{ object_path: string }>()
-        ).results.map((r) => r.object_path)
-      : [];
+    if (removedPhotos.length)
+      // Runs before the plant_photos delete in the same transaction, while the rows still exist.
+      statements.splice(
+        1,
+        0,
+        db
+          .prepare(
+            'DELETE FROM photo_files WHERE garden_id = ?1 AND path IN (SELECT object_path FROM plant_photos WHERE garden_id = ?1 AND id IN (SELECT value FROM json_each(?2)))',
+          )
+          .bind(garden.id, JSON.stringify(removedPhotos)),
+      );
     try {
       await db.batch(statements);
     } catch (e) {
       throw new HttpError(409, `Could not save: ${e instanceof Error ? e.message : String(e)}`);
     }
-    if (paths.length) await photos.delete(paths);
     return json({ ok: true });
   }
 
@@ -232,21 +233,40 @@ async function handleApi(request: Request, env: Env, migrations: Migration[]): P
     if (bytes.length > MAX_PHOTO) throw new HttpError(413, 'That photo is too large');
     if (!looksLike(type, bytes)) throw new HttpError(415, 'That file is not a valid image');
     const key = `${garden.id}/${crypto.randomUUID()}.${ext}`;
-    await photos.put(key, bytes, { httpMetadata: { contentType: type } });
+    const now = Date.now();
+    await db.batch([
+      // Uploads that never made it into a sync (tab closed in between) are dropped after a day.
+      db
+        .prepare(
+          'DELETE FROM photo_files WHERE garden_id = ?1 AND created_at < ?2 AND path NOT IN (SELECT object_path FROM plant_photos WHERE garden_id = ?1)',
+        )
+        .bind(garden.id, now - ORPHAN_MS),
+      db
+        .prepare(
+          'INSERT INTO photo_files (path, garden_id, content_type, size, bytes, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)',
+        )
+        .bind(key, garden.id, type, bytes.length, bytes, now),
+    ]);
     return json({ path: key }, 201);
   }
 
   if (path.startsWith('/api/photos/') && (method === 'GET' || method === 'HEAD')) {
     const key = decodeURIComponent(path.slice('/api/photos/'.length));
     if (!PHOTO_PATH.test(key) || !key.startsWith(`${garden.id}/`)) throw new HttpError(404, 'Not found');
-    const obj = await photos.get(key);
-    if (!obj) throw new HttpError(404, 'Not found');
-    if (request.headers.get('If-None-Match') === obj.httpEtag) return new Response(null, { status: 304 });
-    return new Response(method === 'HEAD' ? null : obj.body, {
+    const file = await db
+      .prepare('SELECT content_type, bytes FROM photo_files WHERE path = ?1 AND garden_id = ?2')
+      .bind(key, garden.id)
+      .first<{ content_type: string; bytes: ArrayBuffer | Uint8Array | number[] }>();
+    if (!file) throw new HttpError(404, 'Not found');
+    const etag = `"${key.split('/')[1]}"`;
+    if (request.headers.get('If-None-Match') === etag) return new Response(null, { status: 304 });
+    // D1 returns BLOBs as an array of bytes; node:sqlite as a Uint8Array.
+    const body = new Uint8Array(file.bytes as ArrayLike<number>);
+    return new Response(method === 'HEAD' ? null : body, {
       headers: {
-        'Content-Type': obj.httpMetadata?.contentType || 'image/jpeg',
+        'Content-Type': file.content_type,
         'Cache-Control': 'private, max-age=31536000, immutable',
-        ETag: obj.httpEtag,
+        ETag: etag,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'",
       },

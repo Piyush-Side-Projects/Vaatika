@@ -1,5 +1,5 @@
 // Persistence. LocalStore keeps everything in this browser; CloudStore syncs to the
-// Vaatika Worker (Cloudflare D1 + R2) and keeps a local copy so it works offline.
+// Vaatika Worker (Cloudflare D1) and keeps a local copy so it works offline.
 import { empty, today, uid, type Garden, type GardenSettings, type Photo } from '../model.ts';
 import { TABLES, diff, fromRows, isEmpty, toRows, type Rows } from './rows.ts';
 import { blobToDataUrl, compressImage } from './image.ts';
@@ -115,7 +115,7 @@ export class CloudStore implements GardenStore {
   private async flush() {
     const c = this.cache;
     if (!c) return;
-    // Photos added in local mode or offline (data URLs) are uploaded to R2 before their
+    // Photos added in local mode or offline (data URLs) are uploaded to the server before their
     // rows sync. The photo objects are updated in place so the app's state picks up the path.
     for (const p of c.garden.plants)
       for (const ph of p.photos || [])

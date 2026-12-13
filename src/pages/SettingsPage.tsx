@@ -241,7 +241,7 @@ export function SettingsPage({
           ) : (
             <p>
               Cloud sync is not configured, so data stays in this browser only. Export backups regularly. See
-              the README for turning on sync with Cloudflare D1 and R2.
+              the README for turning on sync with Cloudflare D1.
             </p>
           )}
         </article>

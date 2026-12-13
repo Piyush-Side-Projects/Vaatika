@@ -17,21 +17,14 @@
     // The API must reach the Worker instead of the single-page-app fallback.
     "run_worker_first": ["/api/*"],
   },
-  // The D1 database was created in the dashboard. The R2 bucket has no id: `wrangler
-  // deploy` creates it on the first deploy (automatic provisioning) if it is missing.
-  // The Worker applies ./migrations itself on its first request.
+  // Everything, photos included, lives in this one D1 database (created in the
+  // dashboard). The Worker applies ./migrations itself on its first request.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "vaatika",
       "database_id": "c8725c45-5188-4913-82eb-20f80fdad7ea",
       "migrations_dir": "migrations",
-    },
-  ],
-  "r2_buckets": [
-    {
-      "binding": "PHOTOS",
-      "bucket_name": "vaatika-photos",
     },
   ],
 }

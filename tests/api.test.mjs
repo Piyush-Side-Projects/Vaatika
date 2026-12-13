@@ -7,7 +7,7 @@ import { COLUMNS } from '../worker/columns.ts';
 import { MAX_FAILURES } from '../worker/auth.ts';
 import { TABLES, diff, fromRows, isEmpty, toRows } from '../src/data/rows.ts';
 import { chunkChanges } from '../src/data/api.ts';
-import { createD1, createR2, loadMigrations } from './support/cloudflare.mjs';
+import { createD1, loadMigrations } from './support/cloudflare.mjs';
 import { sampleGarden } from './support/sample.mjs';
 
 const PASSWORD = 'mango season 2026';
@@ -47,7 +47,7 @@ async function signIn() {
 beforeEach(async () => {
   resetMigrationState();
   migrations ??= await loadMigrations();
-  env = { DB: createD1(), PHOTOS: createR2(), VAATIKA_PASSWORD: PASSWORD };
+  env = { DB: createD1(), VAATIKA_PASSWORD: PASSWORD };
   cookie = undefined;
 });
 
@@ -55,13 +55,13 @@ test('migration files split into statements and apply once', async () => {
   const sql = await readFile(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8');
   assert.ok(statements(sql).length > 10);
   assert.ok(statements(sql).every((s) => !s.includes('--')));
-  assert.deepEqual(await migrate(env.DB, migrations), ['0001_init.sql']);
+  assert.deepEqual(await migrate(env.DB, migrations), ['0001_init.sql', '0002_photo_files.sql']);
   assert.deepEqual(await migrate(env.DB, migrations), []);
   const tables = env.DB.raw
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
     .all()
     .map((r) => r.name);
-  for (const t of [...TABLES, 'gardens', 'd1_migrations']) assert.ok(tables.includes(t), t);
+  for (const t of [...TABLES, 'gardens', 'photo_files', 'd1_migrations']) assert.ok(tables.includes(t), t);
 });
 
 test('schema has every column the app writes, and the API accepts no others', async () => {
@@ -77,8 +77,8 @@ test('schema has every column the app writes, and the API accepts no others', as
   }
 });
 
-test('sync is off until the database, bucket and passphrase are all configured', async () => {
-  env = { DB: env.DB, PHOTOS: env.PHOTOS };
+test('sync is off until the database and passphrase are both configured', async () => {
+  env = { DB: env.DB };
   assert.deepEqual((await call('/api/session')).data, { enabled: false, signedIn: false });
   assert.equal((await call('/api/garden')).status, 503);
 });
@@ -218,7 +218,7 @@ test('a failing batch applies nothing', async () => {
   assert.equal(fromRows((await call('/api/garden')).data.rows).zones.length, 0);
 });
 
-test('photos go to R2, are served only to the owner, and are removed with their row', async () => {
+test('photos are stored in D1, served only to the owner, and removed with their row', async () => {
   await signIn();
   const gid = (await call('/api/garden')).data.garden.id;
   assert.equal(
@@ -240,7 +240,7 @@ test('photos go to R2, are served only to the owner, and are removed with their 
     (
       await call('/api/photos', {
         method: 'POST',
-        raw: new Uint8Array(5 * 1024 * 1024).fill(0xff),
+        raw: new Uint8Array(1_600_000).fill(0xff),
         headers: { 'Content-Type': 'image/jpeg' },
       })
     ).status,
@@ -273,7 +273,22 @@ test('photos go to R2, are served only to the owner, and are removed with their 
     (await call('/api/sync', { method: 'POST', body: diff(toRows(g, gid), toRows(without, gid)) })).status,
     200,
   );
-  assert.equal(env.PHOTOS.objects.has(path), false);
+  assert.equal((await call(`/api/photos/${path}`)).status, 404);
+  assert.equal(env.DB.raw.prepare('SELECT count(*) AS n FROM photo_files').get().n, 0);
+});
+
+test('uploads never synced are cleaned up after a day', async () => {
+  await signIn();
+  const upload = () =>
+    call('/api/photos', { method: 'POST', raw: JPEG, headers: { 'Content-Type': 'image/jpeg' } });
+  const orphan = (await upload()).data.path;
+  env.DB.raw.prepare('UPDATE photo_files SET created_at = created_at - 90000000 WHERE path = ?').run(orphan);
+  const fresh = (await upload()).data.path;
+  const paths = env.DB.raw
+    .prepare('SELECT path FROM photo_files')
+    .all()
+    .map((r) => r.path);
+  assert.deepEqual(paths, [fresh]);
 });
 
 test('unknown API paths are 404 JSON', async () => {
