@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { type Garden, uid } from './model';
+import { type Garden, uid, errorText } from './model';
 import { position, radius, overlaps } from './layout';
 export function Planner({
   garden: g,
@@ -29,7 +29,7 @@ export function Planner({
       save({ ...g, plants: g.plants.map((q) => (q.id === id ? next : q)) });
       E('');
     } catch (e) {
-      E(String(e));
+      E(errorText(e));
     }
   };
   const point = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -58,13 +58,34 @@ export function Planner({
           e.currentTarget.reset();
         }}
       >
-        <h3>Add garden zone</h3>
-        <input name="name" required placeholder="Zone name" />
-        <input name="width" type="number" min=".1" max="1000" step="any" required placeholder="Width (m)" />
-        <input name="length" type="number" min=".1" max="1000" step="any" required placeholder="Length (m)" />
-        <button>Add zone</button>
+        <h3>Add a spot</h3>
+        <div className="field-row" style={{ alignItems: 'end' }}>
+          <label className="field">
+            Name
+            <input
+              name="name"
+              required
+              maxLength={80}
+              aria-label="e.g. East parapet"
+              placeholder="e.g. East parapet"
+            />
+          </label>
+          <label className="field">
+            Width (m)
+            <input name="width" type="number" min=".1" max="1000" step="any" required inputMode="decimal" />
+          </label>
+          <label className="field">
+            Length (m)
+            <input name="length" type="number" min=".1" max="1000" step="any" required inputMode="decimal" />
+          </label>
+          <button>Add spot</button>
+        </div>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
       {z && (
         <>
           <div className="plant-toolbar">
@@ -137,10 +158,10 @@ export function Planner({
             >
               <defs>
                 <pattern id="grid" width=".25" height=".25" patternUnits="userSpaceOnUse">
-                  <path d="M .25 0 L 0 0 0 .25" fill="none" stroke="#a0b5a4" strokeWidth=".008" />
+                  <path className="grid-line" d="M .25 0 L 0 0 0 .25" fill="none" strokeWidth=".008" />
                 </pattern>
               </defs>
-              <rect width={z.width} height={z.length} fill="#e8efe4" />
+              <rect className="bed" width={z.width} height={z.length} />
               {snap && <rect width={z.width} height={z.length} fill="url(#grid)" />}
               {plants
                 .filter((a) => a.x != null && a.y != null)
@@ -158,20 +179,18 @@ export function Planner({
                       cx={a.x}
                       cy={a.y}
                       r={radius(a)}
-                      fill={a.id === selected ? '#b77836' : '#326548'}
-                      stroke="white"
+                      className={a.id === selected ? 'pot selected' : 'pot'}
                       strokeWidth=".015"
                     />
                     <text
                       x={a.x}
                       y={a.y}
-                      fontSize={Math.min(radius(a), 0.14)}
-                      fill="white"
+                      fontSize={Math.min(radius(a) * 0.45, 0.09)}
                       textAnchor="middle"
                       dominantBaseline="middle"
                       pointerEvents="none"
                     >
-                      {a.name.slice(0, 12)}
+                      {a.name.length > 10 ? a.name.slice(0, 9) + '…' : a.name}
                     </text>
                   </g>
                 ))}

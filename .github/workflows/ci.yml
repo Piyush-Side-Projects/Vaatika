@@ -1,15 +1,27 @@
 name: Validate Vaatika
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      # Unit tests plus database tests: migrations, row level security and sync run against in-memory Postgres (PGlite).
+      - run: npm test
       - run: npm run build
-      - run: node --experimental-strip-types --test tests/*.test.mjs
+      - run: npm audit --omit=dev --audit-level=high

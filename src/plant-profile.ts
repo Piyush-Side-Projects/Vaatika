@@ -1,4 +1,4 @@
-import type { Plant, Zone } from './model';
+import { today, type Plant, type Zone } from './model.ts';
 export const speciesPresets = [
   'Lemon',
   'Kagzi lime',
@@ -28,7 +28,7 @@ export function parseProfile(f: FormData, zones: Zone[], id: string): Plant {
     plantedOn &&
     (!/^\d{4}-\d{2}-\d{2}$/.test(plantedOn) ||
       Number.isNaN(Date.parse(plantedOn)) ||
-      plantedOn > new Date().toISOString().slice(0, 10))
+      plantedOn > today())
   )
     throw Error('Invalid planting date');
   return {

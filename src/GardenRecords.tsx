@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Garden, type Observation, uid, today } from './model';
+import { type Garden, type Observation, uid, today, errorText } from './model';
 import { observe } from './garden-tools';
 export function GardenRecords({
   garden: g,
@@ -89,7 +89,11 @@ export function GardenRecords({
           ))}
         </select>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
       <form
         key={kind + ':' + plant}
         onSubmit={(e) => {
@@ -113,12 +117,12 @@ export function GardenRecords({
             e.currentTarget.reset();
             E('');
           } catch (err) {
-            E(String(err));
+            E(errorText(err));
           }
         }}
       >
         <h3>Record {kind.toLowerCase()}</h3>
-        <select name="plant" required={kind !== 'Diary'} defaultValue={plant}>
+        <select name="plant" aria-label="Plant" required={kind !== 'Diary'} defaultValue={plant}>
           <option value="">Select plant / general diary</option>
           {g.plants.map((p) => (
             <option key={p.id} value={p.id}>
@@ -153,6 +157,9 @@ export function GardenRecords({
         )}
         <textarea
           name="notes"
+          aria-label={
+            kind === 'Pest' ? 'Observed symptoms, affected area, severity and action taken' : 'Notes'
+          }
           placeholder={
             kind === 'Pest' ? 'Observed symptoms, affected area, severity and action taken' : 'Notes'
           }

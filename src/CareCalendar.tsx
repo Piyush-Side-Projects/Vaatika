@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Garden, uid, today } from './model';
+import { type Garden, uid, today, errorText } from './model';
 import { tasks, inspection, validateRule } from './care-engine';
 export function CareCalendar({
   garden: g,
@@ -38,7 +38,11 @@ export function CareCalendar({
         Review reminders, not automatic treatment instructions. Seasonal guidance assumes a broad Indian
         climate; inspect actual conditions.
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -66,12 +70,12 @@ export function CareCalendar({
             E('');
             e.currentTarget.reset();
           } catch (err) {
-            E(String(err));
+            E(errorText(err));
           }
         }}
       >
         <h3>Create recurring review</h3>
-        <select name="plant" required>
+        <select name="plant" required aria-label="Plant">
           <option value="">Select plant</option>
           {g.plants
             .filter((p) => !p.archived)
@@ -81,12 +85,12 @@ export function CareCalendar({
               </option>
             ))}
         </select>
-        <select name="activity">
+        <select name="activity" aria-label="Activity">
           {['Water', 'Fertilize', 'Prune', 'Spray', 'Repot'].map((a) => (
             <option key={a}>{a}</option>
           ))}
         </select>
-        <select name="product">
+        <select name="product" aria-label="Product">
           <option value="">No product</option>
           {g.products.map((p) => (
             <option key={p.id} value={p.id}>

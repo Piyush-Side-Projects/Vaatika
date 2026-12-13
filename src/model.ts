@@ -13,11 +13,16 @@ export type Plant = {
   soilMix?: string;
   sunlight?: string;
   notes?: string;
-  photos?: { date: string; url: string }[];
+  photos?: Photo[];
   archived?: boolean;
+  archivedAt?: string;
+  catalogId?: string;
   x?: number;
   y?: number;
 };
+/** A plant photo. `path` is set once the image is stored in cloud storage; `url` is what the browser displays. */
+export type Photo = { id?: string; date: string; url: string; path?: string };
+export type GardenSettings = { name: string; placeName?: string; latitude?: number; longitude?: number };
 export type Product = {
   id: string;
   name: string;
@@ -111,8 +116,13 @@ export function recordCare(
   notes: string,
   productId?: string,
   quantity?: number,
+  date: string = today(),
 ): Garden {
   const selected = [...new Set(ids)];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date > today())
+    throw Error('Choose a date that is not in the future');
+  if (!['Water', 'Fertilize', 'Prune', 'Spray', 'Repot'].includes(activity))
+    throw Error('Unknown care activity');
   if (!selected.length || selected.some((id) => !g.plants.some((p) => p.id === id && !p.archived)))
     throw Error('Select valid plants');
   if (activity === 'Fertilize' && !productId) throw Error('Select a fertilizer');
@@ -139,7 +149,7 @@ export function recordCare(
             productId: product.id,
             delta: -quantity! * selected.length,
             unit: product.unit,
-            date: today(),
+            date,
             reason: 'Care',
           },
         ]
@@ -153,7 +163,7 @@ export function recordCare(
         id: uid(),
         plantId,
         activity,
-        date: today(),
+        date,
         notes,
         productId,
         quantity,
@@ -162,3 +172,7 @@ export function recordCare(
     ],
   };
 }
+
+/** Human-readable message for anything thrown. */
+export const errorText = (e: unknown) =>
+  (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, '');

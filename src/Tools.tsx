@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Garden } from './model';
+import { type Garden, errorText } from './model';
 import { sow, germinate, dilution, potVolume, soilMix } from './garden-tools';
 export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) => void }) {
   const [error, E] = useState(''),
@@ -11,13 +11,17 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
       E('');
     } catch (err) {
       R((a) => ({ ...a, [key]: '' }));
-      E(String(err));
+      E(errorText(err));
     }
   };
   const n = (f: FormData, k: string) => Number(f.get(k));
   return (
     <section>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
       <form
         onSubmit={calc(
           'dilution',
@@ -26,12 +30,26 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
       >
         <h3>Fertilizer dilution calculator</h3>
         <p>Use the product label rate, not a guessed dosage.</p>
-        <input name="rate" type="number" step="any" required placeholder="Label amount per litre" />
-        <select name="unit">
+        <input
+          name="rate"
+          type="number"
+          step="any"
+          required
+          aria-label="Label amount per litre"
+          placeholder="Label amount per litre"
+        />
+        <select name="unit" aria-label="Unit">
           <option>g</option>
           <option>ml</option>
         </select>
-        <input name="water" type="number" step="any" required placeholder="Water (L)" />
+        <input
+          name="water"
+          type="number"
+          step="any"
+          required
+          aria-label="Water (L)"
+          placeholder="Water (L)"
+        />
         <button>Calculate</button>
         <output>{result.dilution}</output>
       </form>
@@ -49,6 +67,7 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
             type="number"
             step="any"
             required
+            aria-label={k + ' internal dimension (cm)'}
             placeholder={k + ' internal dimension (cm)'}
           />
         ))}
@@ -66,7 +85,14 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
         )}
       >
         <h3>Soil mixture calculator</h3>
-        <input name="volume" type="number" step="any" required placeholder="Total litres" />
+        <input
+          name="volume"
+          type="number"
+          step="any"
+          required
+          aria-label="Total litres"
+          placeholder="Total litres"
+        />
         {['soil', 'compost', 'aeration'].map((k) => (
           <input
             key={k}
@@ -75,6 +101,7 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
             min="0"
             step="any"
             required
+            aria-label={k + ' ratio parts'}
             placeholder={k + ' ratio parts'}
           />
         ))}
@@ -90,12 +117,12 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
             e.currentTarget.reset();
             E('');
           } catch (err) {
-            E(String(err));
+            E(errorText(err));
           }
         }}
       >
         <h3>Seed sowing journal</h3>
-        <select name="seed" required>
+        <select name="seed" required aria-label="Seed stock">
           <option value="">Select seed stock</option>
           {g.products
             .filter((p) => p.category === 'Seeds' && p.unit === 'pieces')
@@ -105,8 +132,16 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
               </option>
             ))}
         </select>
-        <input name="count" type="number" min="1" step="1" required placeholder="Seeds sown" />
-        <textarea name="notes" placeholder="Sowing conditions" />
+        <input
+          name="count"
+          type="number"
+          min="1"
+          step="1"
+          required
+          aria-label="Seeds sown"
+          placeholder="Seeds sown"
+        />
+        <textarea name="notes" aria-label="Sowing conditions" placeholder="Sowing conditions" />
         <button>Record sowing</button>
         <small>Register seeds under Stock, using pieces.</small>
       </form>
@@ -124,7 +159,7 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
                 save(germinate(g, s.id, n(new FormData(e.currentTarget), 'count')));
                 E('');
               } catch (err) {
-                E(String(err));
+                E(errorText(err));
               }
             }}
           >

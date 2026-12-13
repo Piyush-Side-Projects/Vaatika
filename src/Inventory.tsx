@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Tools } from './Tools';
-import { type Garden, uid, today } from './model';
+import { type Garden, uid, today, errorText } from './model';
 import { addProduct, purchase, totals } from './inventory';
 const categories = ['Fertilizers', 'Pesticides', 'Soil', 'Seeds', 'Equipment', 'Plants', 'Pots', 'Other'];
 const units = ['g', 'kg', 'ml', 'L', 'pieces'];
@@ -16,26 +16,26 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
       e.currentTarget.reset();
       E('');
     } catch (err) {
-      E(String(err));
+      E(errorText(err));
     }
   };
   const v = (f: FormData, k: string) => String(f.get(k) || '').trim();
   const category = (
-    <select name="category">
+    <select name="category" aria-label="Category">
       {categories.map((c) => (
         <option key={c}>{c}</option>
       ))}
     </select>
   );
   const unit = (
-    <select name="unit">
+    <select name="unit" aria-label="Unit">
       {units.map((u) => (
         <option key={u}>{u}</option>
       ))}
     </select>
   );
   const plant = (
-    <select name="plant">
+    <select name="plant" aria-label="Plant">
       <option value="">Shared / unallocated</option>
       {g.plants.map((p) => (
         <option key={p.id} value={p.id}>
@@ -71,7 +71,11 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
           </button>
         ))}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
       {tab === 'Stock' && (
         <>
           <form
@@ -88,7 +92,7 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
             )}
           >
             <h3>Register product / opening balance</h3>
-            <input name="name" required placeholder="Product name" />
+            <input name="name" required aria-label="Product name" placeholder="Product name" />
             {category}
             {unit}
             <label>
@@ -108,7 +112,12 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
               Opening stock does not create an expense. Record historical expenditure separately if needed.
             </small>
           </form>
-          <input placeholder="Search inventory" value={query} onChange={(e) => Q(e.target.value)} />
+          <input
+            aria-label="Search inventory"
+            placeholder="Search inventory"
+            value={query}
+            onChange={(e) => Q(e.target.value)}
+          />
           {g.products
             .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
             .map((p) => (
@@ -143,7 +152,7 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
             )}
           >
             <h3>Purchase / replenish stock</h3>
-            <select name="product" required>
+            <select name="product" required aria-label="Product">
               <option value="">Select product</option>
               {g.products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -157,10 +166,19 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
               min=".000001"
               step="any"
               required
+              aria-label="Purchased quantity"
               placeholder="Purchased quantity"
             />
             {unit}
-            <input name="amount" type="number" min="0" step=".01" required placeholder="Total cost ₹" />
+            <input
+              name="amount"
+              type="number"
+              min="0"
+              step=".01"
+              required
+              aria-label="Total cost ₹"
+              placeholder="Total cost ₹"
+            />
             {plant}
             <button>Record purchase</button>
           </form>
@@ -200,9 +218,17 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
             })}
           >
             <h3>Record standalone expense</h3>
-            <input name="description" required placeholder="Description" />
+            <input name="description" required aria-label="Description" placeholder="Description" />
             {category}
-            <input name="amount" type="number" min="0" step=".01" required placeholder="Amount ₹" />
+            <input
+              name="amount"
+              type="number"
+              min="0"
+              step=".01"
+              required
+              aria-label="Amount ₹"
+              placeholder="Amount ₹"
+            />
             {plant}
             <button>Save expense</button>
           </form>
