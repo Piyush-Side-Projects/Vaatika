@@ -26,9 +26,7 @@ export function parseProfile(f: FormData, zones: Zone[], id: string): Plant {
   const plantedOn = v('plantedOn');
   if (
     plantedOn &&
-    (!/^\d{4}-\d{2}-\d{2}$/.test(plantedOn) ||
-      Number.isNaN(Date.parse(plantedOn)) ||
-      plantedOn > today())
+    (!/^\d{4}-\d{2}-\d{2}$/.test(plantedOn) || Number.isNaN(Date.parse(plantedOn)) || plantedOn > today())
   )
     throw Error('Invalid planting date');
   return {
