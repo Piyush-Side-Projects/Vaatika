@@ -1,6 +1,6 @@
 // Maps the in-memory Garden to database table rows (D1) and back, and computes the
 // minimal change set between two snapshots. Pure functions, no network access.
-import type { Garden, Photo, Plant } from '../model.ts';
+import { ARCHIVED_NOTE, type Garden, type Photo, type Plant } from '../model.ts';
 
 export const TABLES = [
   'zones',
@@ -23,8 +23,6 @@ export type ChangeSet = { upsert: Partial<Record<Table, Row[]>>; delete: Partial
 const n = <T>(v: T | undefined | ''): T | null => (v === undefined || v === '' ? null : v);
 const num = (v: unknown): number | undefined => (v === null || v === undefined ? undefined : Number(v));
 const str = (v: unknown): string | undefined => (v === null || v === undefined ? undefined : String(v));
-/** Fallback archive time for plants archived before archivedAt was recorded. */
-const LEGACY_ARCHIVED_AT = '2026-01-01T00:00:00.000Z';
 
 export function toRows(g: Garden, gardenId: string): Rows {
   const garden_id = gardenId;
@@ -48,7 +46,8 @@ export function toRows(g: Garden, gardenId: string): Rows {
       notes: n(p.notes),
       x_m: n(p.x),
       y_m: n(p.y),
-      archived_at: p.archived ? p.archivedAt || LEGACY_ARCHIVED_AT : null,
+      died_on: n(p.diedOn),
+      death_note: n(p.deathNote),
     })),
     inventory: g.products.map((p) => ({
       id: p.id,
@@ -167,8 +166,9 @@ export function fromRows(r: Rows): Garden {
       notes: str(p.notes),
       x: num(p.x_m),
       y: num(p.y_m),
-      archived: !!p.archived_at,
-      archivedAt: str(p.archived_at),
+      // A row archived by an older version of the app counts as dead from that day.
+      diedOn: str(p.died_on) ?? (p.archived_at ? String(p.archived_at).slice(0, 10) : undefined),
+      deathNote: str(p.death_note) ?? (p.archived_at && !p.died_on ? ARCHIVED_NOTE : undefined),
       photos: (photos.get(String(p.id)) || []).sort(byDate),
     })),
     products: r.inventory.map((p) => ({

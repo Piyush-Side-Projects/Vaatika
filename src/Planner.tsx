@@ -3,6 +3,8 @@ import { type Garden, uid, errorText } from './model';
 import { position, radius, overlaps } from './layout';
 import { ART } from './ui/PlantArt';
 import { PlantAvatar, plantArtKey } from './ui/PlantAvatar';
+import { LengthField, useUnits } from './ui/LengthField';
+import { formatLength, gridStep } from './units';
 export function Planner({
   garden: g,
   save,
@@ -16,17 +18,20 @@ export function Planner({
     [selected, S] = useState(''),
     [zoom, V] = useState(1),
     [snap, G] = useState(true),
-    [error, E] = useState('');
+    [error, E] = useState(''),
+    [formKey, setFormKey] = useState(0);
+  const units = useUnits();
+  const grid = gridStep(units);
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<string | null>(null);
   const z = g.zones.find((x) => x.id === zone) || g.zones[0];
-  const plants = g.plants.filter((p) => !p.archived && p.zoneId === z?.id);
-  const p = g.plants.find((p) => p.id === selected && !p.archived);
+  const plants = g.plants.filter((p) => !p.diedOn && p.zoneId === z?.id);
+  const p = g.plants.find((p) => p.id === selected && !p.diedOn);
   const place = (id: string, x: number, y: number) => {
     try {
-      const a = g.plants.find((p) => p.id === id && !p.archived);
+      const a = g.plants.find((p) => p.id === id && !p.diedOn);
       if (!a || !z) throw Error('Select a plant and zone');
-      const next = { ...a, zoneId: z.id, ...position(a, z, x, y, snap ? 0.25 : 0) };
+      const next = { ...a, zoneId: z.id, ...position(a, z, x, y, snap ? grid : 0) };
       if (overlaps(next, g.plants)) throw Error('Pots overlap; choose another position');
       save({ ...g, plants: g.plants.map((q) => (q.id === id ? next : q)) });
       E('');
@@ -43,6 +48,7 @@ export function Planner({
   return (
     <section>
       <form
+        key={formKey}
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -50,14 +56,15 @@ export function Planner({
             width = Number(f.get('width')),
             length = Number(f.get('length'));
           if (!name || ![width, length].every((n) => Number.isFinite(n) && n >= 0.1 && n <= 1000)) {
-            E('Invalid zone dimensions');
+            E('Enter a width and a length for the spot');
             return;
           }
           const id = uid();
           save({ ...g, zones: [...g.zones, { id, name, width, length }] });
           Z(id);
           S('');
-          e.currentTarget.reset();
+          E('');
+          setFormKey((k) => k + 1);
         }}
       >
         <h3>Add a spot</h3>
@@ -72,20 +79,21 @@ export function Planner({
               placeholder="e.g. East parapet"
             />
           </label>
-          <label className="field">
-            Width (m)
-            <input name="width" type="number" min=".1" max="1000" step="any" required inputMode="decimal" />
-          </label>
-          <label className="field">
-            Length (m)
-            <input name="length" type="number" min=".1" max="1000" step="any" required inputMode="decimal" />
-          </label>
+          <LengthField label="Width" base="m" name="width" required plainLabel />
+          <LengthField label="Length" base="m" name="length" required plainLabel />
           <button>Add spot</button>
         </div>
       </form>
       {error && (
         <p role="alert" className="alert">
           {error}
+        </p>
+      )}
+      {!z && (
+        <p className="muted list-empty">
+          <strong>No spots yet</strong>
+          Add a spot above, such as Terrace or East parapet, with its width and length. Then you can place
+          your plants on it.
         </p>
       )}
       {z && (
@@ -117,11 +125,13 @@ export function Planner({
               />
             </label>
             <label>
-              <input type="checkbox" checked={snap} onChange={(e) => G(e.target.checked)} /> 25 cm grid
+              <input type="checkbox" checked={snap} onChange={(e) => G(e.target.checked)} />{' '}
+              {units === 'metric' ? '25 cm' : '1 ft'} grid
             </label>
           </div>
           <p>
-            {z.width} × {z.length} m · {plants.length} plants ·{' '}
+            {formatLength(z.width, 'm', units)} × {formatLength(z.length, 'm', units)} · {plants.length}{' '}
+            {plants.length === 1 ? 'plant' : 'plants'} ·{' '}
             {plants.filter((p) => p.x == null || p.y == null).length} unplaced
           </p>
           <label>
@@ -129,7 +139,7 @@ export function Planner({
             <select value={selected} onChange={(e) => S(e.target.value)}>
               <option value="">Select plant</option>
               {g.plants
-                .filter((p) => !p.archived)
+                .filter((p) => !p.diedOn)
                 .map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name} ({g.zones.find((z) => z.id === a.zoneId)?.name})
@@ -159,8 +169,13 @@ export function Planner({
               }}
             >
               <defs>
-                <pattern id="grid" width=".25" height=".25" patternUnits="userSpaceOnUse">
-                  <path className="grid-line" d="M .25 0 L 0 0 0 .25" fill="none" strokeWidth=".008" />
+                <pattern id="grid" width={grid} height={grid} patternUnits="userSpaceOnUse">
+                  <path
+                    className="grid-line"
+                    d={`M ${grid} 0 L 0 0 0 ${grid}`}
+                    fill="none"
+                    strokeWidth=".008"
+                  />
                 </pattern>
               </defs>
               <rect className="bed" width={z.width} height={z.length} />
@@ -216,10 +231,13 @@ export function Planner({
                 <h3>{p.name}</h3>
               </div>
               <p>
-                {p.potDiameter ? p.potDiameter + ' cm pot' : '30 cm assumed display diameter'} ·{' '}
+                {p.potDiameter
+                  ? `${formatLength(p.potDiameter, 'cm', units)} pot`
+                  : `Pot size not recorded, drawn as ${formatLength(30, 'cm', units)}`}{' '}
+                ·{' '}
                 {p.zoneId === z.id && p.x != null && p.y != null
-                  ? `${p.x.toFixed(2)}, ${p.y.toFixed(2)} m`
-                  : 'Not placed in this zone'}
+                  ? `${formatLength(p.x, 'm', units)} from the left, ${formatLength(p.y, 'm', units)} from the top`
+                  : 'Not placed in this spot yet'}
               </p>
               <button onClick={() => openPlant(p.id)}>Open plant profile</button>{' '}
               <button
@@ -233,20 +251,15 @@ export function Planner({
                 Remove placement
               </button>
               <form
+                key={p.id + units}
                 onSubmit={(e) => {
                   e.preventDefault();
                   const f = new FormData(e.currentTarget);
                   place(p.id, Number(f.get('x')), Number(f.get('y')));
                 }}
               >
-                <label>
-                  X (m)
-                  <input name="x" type="number" step="any" required />
-                </label>
-                <label>
-                  Y (m)
-                  <input name="y" type="number" step="any" required />
-                </label>
+                <LengthField label="From the left (X)" base="m" name="x" required plainLabel />
+                <LengthField label="From the top (Y)" base="m" name="y" required plainLabel />
                 <button>Set coordinates</button>
               </form>
             </article>

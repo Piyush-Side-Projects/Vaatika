@@ -3,11 +3,13 @@ import { handle } from './api.ts';
 import type { Env } from './types.ts';
 import init from '../migrations/0001_init.sql';
 import photoFiles from '../migrations/0002_photo_files.sql';
+import deadPlantsUnits from '../migrations/0003_dead_plants_units.sql';
 
 // Add new migration files here as well as in ./migrations, in order.
 const MIGRATIONS = [
   { name: '0001_init.sql', sql: init },
   { name: '0002_photo_files.sql', sql: photoFiles },
+  { name: '0003_dead_plants_units.sql', sql: deadPlantsUnits },
 ];
 
 export default {

@@ -46,7 +46,7 @@ export function TodayPage({
   const due = useMemo(() => tasks(g, date, 3), [g, date]);
   const advice = forecast ? advise(forecast, g, date) : [];
   const month = date.slice(0, 7);
-  const live = g.plants.filter((p) => !p.archived);
+  const live = g.plants.filter((p) => !p.diedOn);
   const recent = [...g.care].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Suprabhat' : hour < 17 ? 'Namaste' : 'Shubh sandhya';

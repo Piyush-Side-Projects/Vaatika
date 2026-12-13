@@ -24,6 +24,7 @@ import { LoginPage } from './pages/LoginPage';
 import { CareDialog, type CareRequest } from './pages/CareDialog';
 import { CareCalendar } from './CareCalendar';
 import { Planner } from './Planner';
+import { UnitsContext } from './ui/LengthField';
 import { GardenRecords } from './GardenRecords';
 import { Inventory } from './Inventory';
 
@@ -289,105 +290,107 @@ function Ledger({ store, signOut }: { store: GardenStore; signOut?: () => void }
     });
 
   return (
-    <div className="shell">
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <nav className="sidebar" aria-label="Main">
-        <Brand />
-        {nav(PAGES.map((p) => p.id))}
-        <div className="sidebar-foot">
-          <span className="sync" data-state={sync} role="status">
-            {syncLabel}
-          </span>
-          <span>{settings.name}</span>
-        </div>
-      </nav>
-      <main id="main" className="main content" tabIndex={-1}>
-        <div className="mobile-head">
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <BrandMark className="brand-mark" />
-            <span className="brand-name" style={{ fontSize: 22 }}>
-              Vaatika
+    <UnitsContext.Provider value={settings.units ?? 'metric'}>
+      <div className="shell">
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <nav className="sidebar" aria-label="Main">
+          <Brand />
+          {nav(PAGES.map((p) => p.id))}
+          <div className="sidebar-foot">
+            <span className="sync" data-state={sync} role="status">
+              {syncLabel}
             </span>
-          </span>
-          <span className="sync muted" data-state={sync} style={{ fontSize: 12 }}>
-            {syncLabel}
-          </span>
-        </div>
-        {sync === 'error' && (
-          <div className="banner" role="alert">
-            <span>Your last change was not saved: {syncError}</span>
-            <button className="btn-sm" onClick={() => latest.current && persist(latest.current)}>
-              Try again
-            </button>
+            <span>{settings.name}</span>
           </div>
-        )}
-        {route.page === 'today' && (
-          <TodayPage
-            garden={g}
-            settings={settings}
-            saveSettings={saveSettings}
-            save={save}
-            logCare={setCare}
-            go={go}
-          />
-        )}
-        {route.page === 'plants' && (
-          <PlantsPage
-            garden={g}
-            save={save}
-            selectedId={route.id}
-            select={(id) => go('plants', id)}
-            logCare={setCare}
-            store={store}
-          />
-        )}
-        {route.page === 'journal' && <JournalPage garden={g} save={save} logCare={setCare} />}
-        {route.page === 'settings' && (
-          <SettingsPage
-            garden={g}
-            settings={settings}
-            saveSettings={saveSettings}
-            save={save}
-            theme={theme}
-            setTheme={setTheme}
-            store={store}
-            signOut={signOut}
-          />
-        )}
-        {route.page === 'more' && (
-          <>
-            <h1 className="page-title" style={{ marginBottom: 16 }}>
-              More
-            </h1>
-            <div className="stack">{nav(['care', 'layout', 'growth', 'settings'], 'btn btn-quiet')}</div>
-          </>
-        )}
-        {page?.lede && (
-          <div className="page-head">
-            <div>
-              <p className="eyebrow">{settings.name}</p>
-              <h1 className="page-title">{page.label}</h1>
-              <p className="lede">{page.lede}</p>
+        </nav>
+        <main id="main" className="main content" tabIndex={-1}>
+          <div className="mobile-head">
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <BrandMark className="brand-mark" />
+              <span className="brand-name" style={{ fontSize: 22 }}>
+                Vaatika
+              </span>
+            </span>
+            <span className="sync muted" data-state={sync} style={{ fontSize: 12 }}>
+              {syncLabel}
+            </span>
+          </div>
+          {sync === 'error' && (
+            <div className="banner" role="alert">
+              <span>Your last change was not saved: {syncError}</span>
+              <button className="btn-sm" onClick={() => latest.current && persist(latest.current)}>
+                Try again
+              </button>
             </div>
-          </div>
-        )}
-        {route.page === 'care' && (
-          <CareCalendar
-            garden={g}
-            save={save}
-            prepare={(ids, activity, productId) => setCare({ plantIds: ids, activity, productId })}
-          />
-        )}
-        {route.page === 'layout' && <Planner garden={g} save={save} openPlant={(id) => go('plants', id)} />}
-        {route.page === 'growth' && <GardenRecords garden={g} save={save} />}
-        {route.page === 'inventory' && <Inventory garden={g} save={save} />}
-        <CareDialog garden={g} request={care} onClose={() => setCare(null)} save={save} />
-      </main>
-      <nav className="tabbar" aria-label="Main">
-        {nav(MOBILE_TABS)}
-      </nav>
-    </div>
+          )}
+          {route.page === 'today' && (
+            <TodayPage
+              garden={g}
+              settings={settings}
+              saveSettings={saveSettings}
+              save={save}
+              logCare={setCare}
+              go={go}
+            />
+          )}
+          {route.page === 'plants' && (
+            <PlantsPage
+              garden={g}
+              save={save}
+              selectedId={route.id}
+              select={(id) => go('plants', id)}
+              logCare={setCare}
+              store={store}
+            />
+          )}
+          {route.page === 'journal' && <JournalPage garden={g} save={save} logCare={setCare} />}
+          {route.page === 'settings' && (
+            <SettingsPage
+              garden={g}
+              settings={settings}
+              saveSettings={saveSettings}
+              save={save}
+              theme={theme}
+              setTheme={setTheme}
+              store={store}
+              signOut={signOut}
+            />
+          )}
+          {route.page === 'more' && (
+            <>
+              <h1 className="page-title" style={{ marginBottom: 16 }}>
+                More
+              </h1>
+              <div className="stack">{nav(['care', 'layout', 'growth', 'settings'], 'btn btn-quiet')}</div>
+            </>
+          )}
+          {page?.lede && (
+            <div className="page-head">
+              <div>
+                <p className="eyebrow">{settings.name}</p>
+                <h1 className="page-title">{page.label}</h1>
+                <p className="lede">{page.lede}</p>
+              </div>
+            </div>
+          )}
+          {route.page === 'care' && (
+            <CareCalendar
+              garden={g}
+              save={save}
+              prepare={(ids, activity, productId) => setCare({ plantIds: ids, activity, productId })}
+            />
+          )}
+          {route.page === 'layout' && <Planner garden={g} save={save} openPlant={(id) => go('plants', id)} />}
+          {route.page === 'growth' && <GardenRecords garden={g} save={save} />}
+          {route.page === 'inventory' && <Inventory garden={g} save={save} />}
+          <CareDialog garden={g} request={care} onClose={() => setCare(null)} save={save} />
+        </main>
+        <nav className="tabbar" aria-label="Main">
+          {nav(MOBILE_TABS)}
+        </nav>
+      </div>
+    </UnitsContext.Provider>
   );
 }

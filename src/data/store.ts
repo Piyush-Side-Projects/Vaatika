@@ -1,6 +1,6 @@
 // Persistence. LocalStore keeps everything in this browser; CloudStore syncs to the
 // Vaatika Worker (Cloudflare D1) and keeps a local copy so it works offline.
-import { empty, today, uid, type Garden, type GardenSettings, type Photo } from '../model.ts';
+import { empty, today, uid, upgradeGarden, type Garden, type GardenSettings, type Photo } from '../model.ts';
 import { TABLES, diff, fromRows, isEmpty, toRows, type Rows } from './rows.ts';
 import { blobToDataUrl, compressImage } from './image.ts';
 import { api, chunkChanges, isNetworkError, photoUrl } from './api.ts';
@@ -27,7 +27,7 @@ export function parseGarden(value: unknown): Garden {
     if (!Array.isArray(v[key])) throw new Error(`Invalid garden data: ${key}`);
   for (const key of ['stock', 'careRules', 'careSkips', 'observations', 'sowings'])
     if (v[key] !== undefined && !Array.isArray(v[key])) throw new Error(`Invalid garden data: ${key}`);
-  return v as unknown as Garden;
+  return upgradeGarden(v as unknown as Garden);
 }
 
 export class LocalStore implements GardenStore {
@@ -97,6 +97,8 @@ export class CloudStore implements GardenStore {
   constructor(private storage: Storage = localStorage) {
     try {
       this.cache = JSON.parse(storage.getItem(CACHE_KEY) || 'null');
+      // A copy saved by an older version may still hold archived plants.
+      if (this.cache) this.cache.garden = upgradeGarden(this.cache.garden);
     } catch {
       this.cache = null;
     }
@@ -161,6 +163,7 @@ export class CloudStore implements GardenStore {
           placeName: row.place_name ?? undefined,
           latitude: row.latitude ?? undefined,
           longitude: row.longitude ?? undefined,
+          units: row.units === 'imperial' ? 'imperial' : 'metric',
         };
         this.write({ gardenId: row.id, synced: toRows(garden, row.id), garden, settings });
         return { garden: structuredClone(garden), settings };

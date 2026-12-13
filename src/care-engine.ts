@@ -15,7 +15,7 @@ export type Task = {
 };
 export function validateRule(g: Garden, r: CareRule) {
   if (
-    !g.plants.some((p) => p.id === r.plantId && !p.archived) ||
+    !g.plants.some((p) => p.id === r.plantId && !p.diedOn) ||
     !['Water', 'Fertilize', 'Prune', 'Spray', 'Repot'].includes(r.activity) ||
     !Number.isInteger(r.intervalDays) ||
     r.intervalDays < 1 ||
@@ -54,7 +54,7 @@ export function inspection(p: Plant, date: string) {
 export function tasks(g: Garden, date: string, horizon = 30): Task[] {
   const result: Task[] = [];
   for (const r of g.careRules || []) {
-    const p = g.plants.find((p) => p.id === r.plantId && !p.archived);
+    const p = g.plants.find((p) => p.id === r.plantId && !p.diedOn);
     if (!p) continue;
     const last = g.care
       .filter(

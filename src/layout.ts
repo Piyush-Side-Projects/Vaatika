@@ -19,7 +19,7 @@ export function overlaps(p: Plant, others: Plant[]) {
   return others.some(
     (q) =>
       q.id !== p.id &&
-      !q.archived &&
+      !q.diedOn &&
       q.zoneId === p.zoneId &&
       p.x != null &&
       p.y != null &&

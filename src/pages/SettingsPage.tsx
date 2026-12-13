@@ -175,7 +175,37 @@ export function SettingsPage({
               </button>
             ))}
           </div>
-          <p className="muted">Units: metric · Currency: INR · Dates follow India Standard Time.</p>
+        </article>
+        <article>
+          <h3 style={{ marginBottom: 6 }}>Units</h3>
+          <p style={{ marginBottom: 12 }}>
+            For plant height, pot size and the size of your spots. Switching only changes how lengths are
+            shown and entered; nothing you saved changes.
+          </p>
+          <div className="toolbar" role="group" aria-label="Length units">
+            {(
+              [
+                ['metric', 'Metric (cm, m)'],
+                ['imperial', 'Feet and inches'],
+              ] as const
+            ).map(([u, label]) => (
+              <button
+                key={u}
+                aria-pressed={(settings.units ?? 'metric') === u}
+                onClick={() => {
+                  saveSettings({ ...settings, units: u });
+                  setMessage(
+                    u === 'metric' ? 'Lengths now show in cm and m.' : 'Lengths now show in feet and inches.',
+                  );
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="muted" style={{ marginTop: 10 }}>
+            Pot volume stays in litres and harvests in kg. Currency: INR. Dates follow India Standard Time.
+          </p>
         </article>
         <article>
           <h3 style={{ marginBottom: 6 }}>Backup</h3>

@@ -100,7 +100,7 @@ export function suggestPlants(query: string, garden: Plant[] = [], limit = 15): 
     ...bestOf(query, [plant.name, ...plant.aliases, plant.scientific]),
   })).filter((s) => s.score > 0);
   const own: Suggestion[] = garden
-    .filter((p) => !p.archived)
+    .filter((p) => !p.diedOn)
     .map((plant) => ({
       source: 'garden' as const,
       plant,
@@ -151,7 +151,7 @@ export function withoutDuplicates(online: Suggestion[], local: Suggestion[]) {
 export function similarInGarden(garden: Plant[], catalogId?: string, species?: string) {
   const s = normalize(species || '');
   return garden.filter(
-    (p) => !p.archived && ((catalogId && p.catalogId === catalogId) || (s && normalize(p.species) === s)),
+    (p) => !p.diedOn && ((catalogId && p.catalogId === catalogId) || (s && normalize(p.species) === s)),
   );
 }
 

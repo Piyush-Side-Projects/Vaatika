@@ -122,6 +122,21 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
               onChange={(e) => Q(e.target.value)}
             />
           </SearchInput>
+          {!g.products.some((p) => p.name.toLowerCase().includes(query.toLowerCase())) && (
+            <p className="muted list-empty">
+              {query.trim() ? (
+                <>
+                  <strong>No products found for “{query.trim()}”</strong>
+                  Try a different name or clear the search.
+                </>
+              ) : (
+                <>
+                  <strong>No products yet</strong>
+                  Add your fertilizers, sprays, seeds and soil with the form above to track stock.
+                </>
+              )}
+            </p>
+          )}
           {g.products
             .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
             .map((p) => (
@@ -186,6 +201,9 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
             {plant}
             <button>Record purchase</button>
           </form>
+          {!g.expenses.some((e) => e.productId) && (
+            <p className="muted">No purchases recorded yet. Record one with the form above.</p>
+          )}
           {g.expenses
             .filter((e) => e.productId)
             .slice()
@@ -239,6 +257,7 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
           {(['category', 'month', 'plant'] as const).map((k) => (
             <article key={k}>
               <h3>Spending by {k}</h3>
+              {!totals(g, k).length && <p className="muted">No spending recorded yet.</p>}
               {totals(g, k).map((a) => (
                 <p key={a.label}>
                   {k === 'plant' ? g.plants.find((p) => p.id === a.label)?.name || a.label : a.label} ·{' '}
@@ -259,6 +278,12 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
       )}
       {tab === 'Consumption' && (
         <>
+          {!(g.stock || []).length && (
+            <p className="muted list-empty">
+              <strong>No stock used yet</strong>
+              When you log care with a product, or buy more, the change in stock shows here.
+            </p>
+          )}
           {(g.stock || [])
             .slice()
             .reverse()

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { type Garden, errorText } from './model';
 import { sow, germinate, dilution, potVolume, soilMix } from './garden-tools';
+import { LengthField } from './ui/LengthField';
 export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) => void }) {
   const [error, E] = useState(''),
     [result, R] = useState<Record<string, string>>({});
@@ -60,17 +61,11 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
         )}
       >
         <h3>Round tapered pot volume</h3>
-        {['top', 'bottom', 'height'].map((k) => (
-          <input
-            key={k}
-            name={k}
-            type="number"
-            step="any"
-            required
-            aria-label={k + ' internal dimension (cm)'}
-            placeholder={k + ' internal dimension (cm)'}
-          />
-        ))}
+        <div className="field-row">
+          <LengthField label="Top, inside diameter" base="cm" name="top" required plainLabel />
+          <LengthField label="Bottom, inside diameter" base="cm" name="bottom" required plainLabel />
+          <LengthField label="Inside height" base="cm" name="height" required plainLabel />
+        </div>
         <button>Calculate</button>
         <output>{result.pot}</output>
       </form>

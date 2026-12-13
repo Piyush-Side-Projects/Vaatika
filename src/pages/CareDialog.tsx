@@ -38,7 +38,7 @@ function CareForm({
   onDone: () => void;
   save: (g: Garden) => void;
 }) {
-  const live = g.plants.filter((p) => !p.archived);
+  const live = g.plants.filter((p) => !p.diedOn);
   const [ids, setIds] = useState<string[]>(request.plantIds);
   const [activity, setActivity] = useState(request.activity);
   const [productId, setProductId] = useState(request.productId || '');

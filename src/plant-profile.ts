@@ -15,10 +15,10 @@ export const speciesPresets = [
 export const stages = ['Unknown', 'Seedling', 'Vegetative', 'Flowering', 'Fruiting', 'Dormant'];
 export function parseProfile(f: FormData, zones: Zone[], id: string): Plant {
   const v = (k: string) => String(f.get(k) || '').trim();
-  const num = (k: string, min: number, max: number) => {
+  const num = (k: string, min: number, max: number, label: string) => {
     if (!v(k)) return undefined;
     const n = Number(v(k));
-    if (!Number.isFinite(n) || n < min || n > max) throw Error('Invalid ' + k);
+    if (!Number.isFinite(n) || n < min || n > max) throw Error(`Enter a valid ${label}`);
     return n;
   };
   if (!v('name') || !v('species') || !zones.some((z) => z.id === v('zoneId')) || !stages.includes(v('stage')))
@@ -37,9 +37,9 @@ export function parseProfile(f: FormData, zones: Zone[], id: string): Plant {
     stage: v('stage'),
     variety: v('variety'),
     plantedOn,
-    potLitres: num('potLitres', 0.1, 100000),
-    potDiameter: num('potDiameter', 0.1, 10000),
-    soilPh: num('soilPh', 0, 14),
+    potLitres: num('potLitres', 0.1, 100000, 'pot volume'),
+    potDiameter: num('potDiameter', 0.1, 10000, 'pot diameter'),
+    soilPh: num('soilPh', 0, 14, 'soil pH between 0 and 14'),
     soilMix: v('soilMix'),
     sunlight: v('sunlight'),
     notes: v('notes'),
