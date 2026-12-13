@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search, Sprout, Globe2, Leaf } from 'lucide-react';
 import { Dialog } from '../ui/Dialog';
 import { catalogById, type CatalogPlant } from '../data/catalog';
-import { searchGbif, similarInGarden, suggestPlants, type Suggestion } from '../suggest';
+import { searchOnline, similarInGarden, suggestPlants, withoutDuplicates, type Suggestion } from '../suggest';
 import { parseProfile, stages } from '../plant-profile';
 import { errorText, today, uid, type Garden, type Plant } from '../model';
 import { validateRule } from '../care-engine';
@@ -117,12 +117,22 @@ function PlantForm({
         sunlight: p.sunlight || '',
         potLitres: p.potLitres?.toString() || '',
       }));
+    } else if (s.source === 'directory') {
+      const c = s.plant;
+      setD((cur) => ({
+        ...cur,
+        name: c.aliases.some((a) => a.toLowerCase() === cur.name.trim().toLowerCase())
+          ? cur.name.trim()[0].toUpperCase() + cur.name.trim().slice(1)
+          : c.name,
+        species: c.name,
+        catalogId: undefined,
+      }));
     } else {
       setD((cur) => ({
         ...cur,
-        species: s.scientific,
+        name: s.name || s.scientific,
+        species: s.name || s.scientific,
         catalogId: undefined,
-        name: cur.name || s.scientific,
       }));
     }
   };
@@ -359,7 +369,7 @@ function PickedCard({ plant: c }: { plant: CatalogPlant }) {
   );
 }
 
-/** Combobox that suggests plants as you type: catalogue, your garden, then GBIF. */
+/** Combobox that suggests plants as you type: bundled lists and your garden, then a live lookup. */
 export function PlantNameField({
   value,
   onChange,
@@ -377,18 +387,18 @@ export function PlantNameField({
   const [remote, setRemote] = useState<Suggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const local = useMemo(() => suggestPlants(value, garden.plants), [value, garden.plants]);
-  const items = [...local, ...remote];
+  const items = [...local, ...withoutDuplicates(remote, local)];
   const timer = useRef<number>(undefined);
 
   useEffect(() => {
     setRemote([]);
     const q = value.trim();
-    if (q.length < 3 || local.filter((s) => s.source === 'catalog').length >= 3 || !navigator.onLine) return;
+    if (q.length < 3 || !navigator.onLine) return;
     const ctrl = new AbortController();
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       setLoading(true);
-      searchGbif(q, ctrl.signal)
+      searchOnline(q, ctrl.signal)
         .then(setRemote)
         .catch(() => setRemote([]))
         .finally(() => setLoading(false));
@@ -403,11 +413,12 @@ export function PlantNameField({
     onPick(s);
     setOpen(false);
   };
-  const label = (s: Suggestion) => (s.source === 'gbif' ? s.scientific : s.plant.name);
+  const label = (s: Suggestion) => (s.source === 'online' ? s.name || s.scientific : s.plant.name);
   const groups: [Suggestion['source'], string, typeof Search][] = [
-    ['catalog', 'Plant guide', Sprout],
+    ['catalog', 'With growing guide', Sprout],
+    ['directory', 'More plants', Search],
     ['garden', 'In your garden', Leaf],
-    ['gbif', 'Botanical names (GBIF)', Globe2],
+    ['online', 'From iNaturalist', Globe2],
   ];
 
   return (
@@ -484,16 +495,18 @@ export function PlantNameField({
                       <div>
                         <strong>{label(s)}</strong>
                         <span>
-                          {s.source === 'catalog'
+                          {s.source === 'catalog' || s.source === 'directory'
                             ? [s.plant.scientific, s.plant.aliases.slice(0, 3).join(', ')]
                                 .filter(Boolean)
                                 .join(' · ')
                             : s.source === 'garden'
                               ? `${s.plant.species}${s.plant.variety ? ' · ' + s.plant.variety : ''} · add another`
-                              : s.family || 'Plant'}
+                              : s.detail || s.scientific}
                         </span>
                       </div>
-                      {s.source === 'catalog' && <span className="badge kind">{s.plant.kind}</span>}
+                      {(s.source === 'catalog' || s.source === 'directory') && (
+                        <span className="badge kind">{s.plant.kind}</span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -502,7 +515,7 @@ export function PlantNameField({
           })}
           {loading && (
             <li className="combo-group" aria-live="polite">
-              Searching botanical names…
+              Searching more plants…
             </li>
           )}
         </ul>
