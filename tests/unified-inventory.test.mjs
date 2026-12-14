@@ -241,3 +241,30 @@ test('older data: Equipment is now Tools', () => {
   assert.equal(g.products[0].category, 'Tools');
   assert.equal(g.expenses[0].category, 'Tools');
 });
+
+test('a total amount is shared among plants by pot size', async () => {
+  const { splitByPot, recordCare } = await import('../src/model.ts');
+  const base = buy(empty);
+  const g = {
+    ...base,
+    plants: [
+      { id: 'big', name: 'Mango', potDiameter: 45, status: 'Healthy' },
+      { id: 'small', name: 'Lemon', potDiameter: 30, status: 'Healthy' },
+      { id: 'none', name: 'Tulsi', status: 'Healthy' },
+    ],
+  };
+  const share = splitByPot(g, ['big', 'small', 'none'], 4.25);
+  // 45² : 30² : 30² = 2.25 : 1 : 1
+  assert.equal(+share.big.toFixed(6), 2.25);
+  assert.equal(+share.small.toFixed(6), 1);
+  assert.equal(+share.none.toFixed(6), 1);
+  const n = recordCare(g, ['big', 'small', 'none'], 'Fertilize', '', g.products[0].id, share, today());
+  assert.equal(+n.products[0].quantity.toFixed(6), 0.75);
+  assert.equal(+n.stock.at(-1).delta.toFixed(6), -4.25);
+  assert.equal(+n.care.find((c) => c.plantId === 'big').quantity.toFixed(6), 2.25);
+  assert.throws(
+    () =>
+      recordCare(g, ['big', 'small'], 'Fertilize', '', g.products[0].id, splitByPot(g, ['big', 'small'], 6)),
+    /Not enough/,
+  );
+});
