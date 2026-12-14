@@ -129,7 +129,7 @@ export const ARCHIVED_NOTE = 'Was archived before Vaatika had a Dead status';
 /**
  * Upgrade data saved by older versions: archived plants become dead plants, dated the
  * day they were archived, so they keep their history and can be revived; the old
- * "Equipment" category is now "Tools".
+ * "Equipment" category is now "Tools"; purchases of deleted items are removed.
  */
 export function upgradeGarden(g: Garden): Garden {
   let out = g;
@@ -141,6 +141,11 @@ export function upgradeGarden(g: Garden): Garden {
     g.expenses.some((e) => e.category === 'Equipment')
   )
     out = { ...out, products: out.products.map(tools), expenses: out.expenses.map(tools) };
+  // Purchases of items deleted before deleting took their spending with them. A purchase
+  // has a quantity; spending entered on its own (a gardener's visit) has none and stays.
+  const items = new Set(out.products.map((p) => p.id));
+  const orphan = (e: Expense) => e.quantity != null && !(e.productId && items.has(e.productId));
+  if (out.expenses.some(orphan)) out = { ...out, expenses: out.expenses.filter((e) => !orphan(e)) };
   if (!g.plants.some((p) => p.archived || p.archivedAt)) return out;
   return {
     ...out,

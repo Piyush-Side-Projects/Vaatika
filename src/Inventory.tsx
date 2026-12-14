@@ -333,7 +333,8 @@ export function Inventory({ garden: g, save }: { garden: Garden; save: (g: Garde
           <>
             <div className="dialog-body">
               <p>
-                <strong>{current.name}</strong> and its stock history will be removed. This cannot be undone.
+                <strong>{current.name}</strong>, its stock history and what you paid for it will be removed.
+                This cannot be undone.
                 {isDurable(current) &&
                   isActive(current) &&
                   ' If it broke or got lost, mark it broken instead.'}
@@ -1096,8 +1097,10 @@ function DeleteEffects({ garden, id }: { garden: Garden; id: string }) {
   const u = productUsage(garden, id);
   const n = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
   const lines = [
-    u.purchases && `${n(u.purchases, 'purchase')} stay in your spending.`,
-    u.care && `${n(u.care, 'care record')} stay in the journal, with the item name kept in the note.`,
+    u.purchases &&
+      `${n(u.purchases, 'purchase')} (${money(u.spent)}) will be removed from your spending totals.`,
+    u.care &&
+      `${n(u.care, 'care record')} ${u.care === 1 ? 'stays' : 'stay'} in the journal, with the item name kept in the note.`,
     u.rules && `${n(u.rules, 'care reminder')} that use it will be removed.`,
     u.sowings && `${n(u.sowings, 'sowing record')} for it will be removed.`,
   ].filter(Boolean);

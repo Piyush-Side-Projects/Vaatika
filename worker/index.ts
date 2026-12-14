@@ -5,6 +5,7 @@ import init from '../migrations/0001_init.sql';
 import photoFiles from '../migrations/0002_photo_files.sql';
 import deadPlantsUnits from '../migrations/0003_dead_plants_units.sql';
 import unifiedInventory from '../migrations/0004_unified_inventory.sql';
+import dropDeletedItemPurchases from '../migrations/0005_drop_deleted_item_purchases.sql';
 
 // Add new migration files here as well as in ./migrations, in order.
 const MIGRATIONS = [
@@ -12,6 +13,7 @@ const MIGRATIONS = [
   { name: '0002_photo_files.sql', sql: photoFiles },
   { name: '0003_dead_plants_units.sql', sql: deadPlantsUnits },
   { name: '0004_unified_inventory.sql', sql: unifiedInventory },
+  { name: '0005_drop_deleted_item_purchases.sql', sql: dropDeletedItemPurchases },
 ];
 
 export default {

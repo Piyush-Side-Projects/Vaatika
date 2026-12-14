@@ -188,6 +188,50 @@ test('care can combine several products, each taking its own stock', () => {
   );
 });
 
+test('deleting an item takes its purchases out of the spending totals', async () => {
+  const { deleteProduct, productUsage } = await import('../src/inventory.ts');
+  let g = buy(empty);
+  g = recordEntry(g, { mode: 'expense', name: 'Gardener visit', category: 'Other', amount: 300, date: day });
+  const id = g.products[0].id;
+  assert.deepEqual(productUsage(g, id).spent, 250);
+  const n = deleteProduct(g, id);
+  assert.deepEqual([n.expenses.length, spending(n, '2026-12').total], [1, 300]);
+  assert.equal(history(n).length, 1);
+});
+
+test('older data: purchases left behind by deleted items are dropped, other spending stays', () => {
+  const g = upgradeGarden({
+    ...empty,
+    products: [{ id: 'p', name: 'Compost', unit: 'kg', quantity: 1 }],
+    expenses: [
+      {
+        id: 'a',
+        description: 'Compost',
+        category: 'Soil',
+        amount: 100,
+        date: day,
+        productId: 'p',
+        quantity: 1,
+      },
+      { id: 'b', description: 'Neem oil', category: 'Pesticides', amount: 250, date: day, quantity: 100 },
+      {
+        id: 'c',
+        description: 'Old',
+        category: 'Soil',
+        amount: 50,
+        date: day,
+        productId: 'gone',
+        quantity: 2,
+      },
+      { id: 'd', description: 'Gardener', category: 'Other', amount: 300, date: day },
+    ],
+  });
+  assert.deepEqual(
+    g.expenses.map((e) => e.id),
+    ['a', 'd'],
+  );
+});
+
 test('older data: Equipment is now Tools', () => {
   const g = upgradeGarden({
     ...empty,
