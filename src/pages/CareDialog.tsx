@@ -3,6 +3,7 @@ import { Dialog } from '../ui/Dialog';
 import { ACTIVITIES, activityIcon, actClass } from '../ui/icons';
 import { recordCare, today, errorText, type Garden } from '../model';
 import { convert } from '../inventory';
+import { PlantPicker } from '../ui/PlantPicker';
 
 export type CareRequest = { plantIds: string[]; activity: string; productId?: string };
 
@@ -100,25 +101,7 @@ function CareForm({
           })}
         </fieldset>
         {live.length > 1 || !ids.length ? (
-          <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
-            <legend className="field" style={{ marginBottom: 8 }}>
-              Plants ({ids.length} selected)
-            </legend>
-            <div className="toolbar" style={{ margin: 0 }}>
-              {live.map((p) => (
-                <label key={p.id} className="check badge" style={{ padding: '6px 12px' }}>
-                  <input
-                    type="checkbox"
-                    checked={ids.includes(p.id)}
-                    onChange={(e) =>
-                      setIds(e.target.checked ? [...ids, p.id] : ids.filter((i) => i !== p.id))
-                    }
-                  />
-                  {p.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <PlantPicker garden={g} plants={live} value={ids} onChange={setIds} />
         ) : (
           <p className="muted">For {live.find((p) => p.id === ids[0])?.name}</p>
         )}

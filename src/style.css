@@ -863,6 +863,15 @@ select:disabled {
   --act: var(--rose);
   --act-soft: var(--rose-soft);
 }
+.act-pest {
+  --act: var(--rose);
+  --act-soft: var(--rose-soft);
+}
+.act-growth,
+.act-diary {
+  --act: var(--sage);
+  --act-soft: var(--sage-soft);
+}
 .act-icon {
   display: grid;
   place-items: center;
@@ -1362,7 +1371,8 @@ dialog::backdrop {
   gap: 10px;
   padding: 14px 22px 20px;
 }
-dialog form {
+dialog form,
+.content dialog form {
   display: contents;
 }
 dialog .btn-quiet {
@@ -1593,4 +1603,358 @@ dialog .btn-quiet {
 }
 .list-search {
   margin: 0 0 14px;
+}
+
+/* ---------- Shared rows of buttons ---------- */
+.row-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.span-all {
+  grid-column: 1 / -1;
+}
+.content section > form > label > span small,
+.field-label small {
+  font-weight: 400;
+}
+
+/* ---------- Inventory ---------- */
+.product-list {
+  display: grid;
+  gap: 10px;
+}
+.content article.product-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 16px 16px 20px;
+}
+.product-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.product-main p {
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+.product-main strong {
+  color: var(--ink);
+}
+.product-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.row-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.effects {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+/* ---------- Plant picker (log care) ---------- */
+.plant-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+.picker-legend {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  margin-bottom: 10px;
+}
+.picker-count {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.picker-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.picker-actions {
+  display: flex;
+  gap: 6px;
+  grid-column: -2 / -1;
+}
+.picker-list {
+  max-height: min(320px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.picker-row:last-child {
+  border-bottom: 0;
+}
+.picker-row[data-checked] {
+  background: var(--terracotta-soft);
+}
+.picker-row input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: var(--terracotta);
+  -webkit-appearance: auto;
+  appearance: auto;
+}
+.picker-row .avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.picker-row .avatar svg {
+  width: 26px;
+  height: 26px;
+}
+.picker-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.picker-text strong {
+  font-weight: 600;
+  font-size: 15px;
+}
+.picker-text small {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.picker-empty {
+  padding: 14px;
+}
+
+/* ---------- Daily inspection guidance ---------- */
+.guidance-intro {
+  margin: -4px 0 12px;
+  font-size: 14px;
+}
+.guidance-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.content article.guidance-card {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.guidance-card h4 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+}
+.guidance-tips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.guidance-tips li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.guidance-tips li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.5em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.guidance-tips li[data-level='act'] {
+  color: var(--ink);
+}
+.guidance-tips li[data-level='act']::before {
+  background: var(--terracotta);
+}
+.guidance-tips li[data-level='check']::before {
+  background: var(--turmeric);
+}
+.guidance-more > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  margin-bottom: 8px;
+}
+
+/* ---------- Care plan rows ---------- */
+.content article.rule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Growth & harvest: list with a side panel on big screens ---------- */
+.records-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  gap: 20px;
+  align-items: start;
+}
+.records-layout h3 {
+  margin-bottom: 14px;
+}
+.records-layout .record-plants {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.records-panel {
+  position: sticky;
+  top: 20px;
+  margin-top: 26px;
+}
+.records-panel .record-form {
+  margin: 0;
+}
+.content form.record-form > button {
+  justify-self: start;
+}
+.content form.record-form textarea {
+  height: 90px;
+  padding-top: 10px;
+}
+.content button.toolbar-action {
+  flex: none;
+}
+
+/* ---------- Layout: selected plant ---------- */
+.content form.coords-form {
+  margin: 14px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.coords-form h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.coords-form > button {
+  justify-self: start;
+}
+
+/* ---------- Plant detail in a phone sheet ---------- */
+.content article.plant-detail.in-sheet {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 18px 18px 24px;
+}
+.in-sheet .plant-hero h2 {
+  display: none;
+}
+
+/* ---------- Dialogs become bottom sheets on phones ---------- */
+@media (max-width: 760px) {
+  dialog {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  dialog.sheet-tall {
+    height: 92dvh;
+  }
+  dialog[open] {
+    animation: sheet-up 0.22s ease-out;
+  }
+  .dialog-head {
+    padding: 14px 18px;
+  }
+  .dialog-head::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .dialog-body {
+    padding: 16px 18px;
+  }
+  .dialog-foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    padding: 12px 18px;
+  }
+  .dialog-foot > button {
+    flex: 1 1 auto;
+  }
+  .records-panel {
+    position: static;
+  }
+  .content article.product-row {
+    padding: 14px 12px 14px 16px;
+  }
+  .main {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.6;
+  }
+}
+/* Labels in dialogs read like the field labels elsewhere; the inputs keep their own size. */
+.dialog-body label.field {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
 }
