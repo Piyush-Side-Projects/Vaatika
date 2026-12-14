@@ -109,11 +109,13 @@ export function CareCalendar({
           Product
           <select name="product">
             <option value="">No product</option>
-            {g.products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            {g.products
+              .filter((p) => !p.retiredOn)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
           </select>
         </label>
         <label>

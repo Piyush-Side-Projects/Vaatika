@@ -60,6 +60,7 @@ test('migration files split into statements and apply once', async () => {
     '0001_init.sql',
     '0002_photo_files.sql',
     '0003_dead_plants_units.sql',
+    '0004_unified_inventory.sql',
   ]);
   assert.deepEqual(await migrate(env.DB, migrations), []);
   const tables = env.DB.raw
@@ -213,7 +214,10 @@ test('a dead plant round trips, and archived plants become dead in the migration
   );
   ins.run('old-archived', gid, zone, '2026-11-20T08:00:00.000Z');
   ins.run('old-living', gid, zone, null);
-  assert.deepEqual(await migrate(env.DB, migrations), ['0003_dead_plants_units.sql']);
+  assert.deepEqual(await migrate(env.DB, migrations), [
+    '0003_dead_plants_units.sql',
+    '0004_unified_inventory.sql',
+  ]);
   const rows = db.prepare('SELECT id, died_on, death_note, archived_at FROM plants ORDER BY id').all();
   assert.equal(rows[0].id, 'old-archived');
   assert.equal(rows[0].died_on, '2026-11-20');
@@ -388,4 +392,42 @@ test('unknown API paths are 404 JSON', async () => {
   const r = await call('/api/nope');
   assert.equal(r.status, 404);
   assert.equal(r.data.error, 'Not found');
+});
+
+test('equipment becomes tools in the migration, and a broken tool round trips', async () => {
+  await migrate(
+    env.DB,
+    migrations.filter((m) => m.name < '0004'),
+  );
+  const gid = crypto.randomUUID();
+  const db = env.DB.raw;
+  db.prepare("INSERT INTO gardens (id, name) VALUES (?, 'G')").run(gid);
+  db.prepare(
+    "INSERT INTO inventory (id, garden_id, name, unit, quantity, category) VALUES ('t', ?, 'Shears', 'pieces', 1, 'Equipment')",
+  ).run(gid);
+  db.prepare(
+    "INSERT INTO purchases (id, garden_id, product_id, description, category, amount, purchased_on, quantity) VALUES ('e', ?, 't', 'Shears', 'Equipment', 450, '2026-12-01', 1)",
+  ).run(gid);
+  assert.deepEqual(await migrate(env.DB, migrations), ['0004_unified_inventory.sql']);
+  assert.equal(db.prepare("SELECT category FROM inventory WHERE id = 't'").get().category, 'Tools');
+  assert.equal(db.prepare("SELECT category FROM purchases WHERE id = 'e'").get().category, 'Tools');
+
+  await signIn();
+  const { retireItem } = await import('../src/inventory.ts');
+  const back = fromRows((await call('/api/garden')).data.rows);
+  const id = (await call('/api/garden')).data.garden.id;
+  assert.equal(back.products[0].category, 'Tools');
+  const g = retireItem(back, 't', 'Broken', '2026-12-10', 'Blade snapped');
+  assert.equal(
+    (await call('/api/sync', { method: 'POST', body: diff(toRows(back, id), toRows(g, id)) })).status,
+    200,
+  );
+  const again = fromRows((await call('/api/garden')).data.rows);
+  const t = again.products.find((x) => x.id === 't');
+  assert.deepEqual(
+    [t.quantity, t.retiredOn, t.retiredReason, t.retiredNote],
+    [0, '2026-12-10', 'Broken', 'Blade snapped'],
+  );
+  const move = again.stock.find((s) => s.productId === 't');
+  assert.deepEqual([move.reason, move.delta, move.note], ['Broken', -1, 'Blade snapped']);
 });

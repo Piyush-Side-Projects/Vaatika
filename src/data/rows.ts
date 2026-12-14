@@ -1,6 +1,6 @@
 // Maps the in-memory Garden to database table rows (D1) and back, and computes the
 // minimal change set between two snapshots. Pure functions, no network access.
-import { ARCHIVED_NOTE, type Garden, type Photo, type Plant } from '../model.ts';
+import { ARCHIVED_NOTE, type Garden, type Photo, type Plant, type Product } from '../model.ts';
 
 export const TABLES = [
   'zones',
@@ -58,6 +58,9 @@ export function toRows(g: Garden, gardenId: string): Rows {
       category: p.category || 'Other',
       expiry: n(p.expiry),
       low_stock: p.lowStock ?? 0,
+      retired_on: n(p.retiredOn),
+      retired_reason: n(p.retiredReason),
+      retired_note: n(p.retiredNote),
     })),
     purchases: g.expenses.map((e) => ({
       id: e.id,
@@ -124,6 +127,7 @@ export function toRows(g: Garden, gardenId: string): Rows {
       reason: s.reason,
       recorded_on: s.date,
       reference_id: n(s.referenceId),
+      note: n(s.note),
     })),
     plant_photos: g.plants.flatMap((p) =>
       (p.photos || [])
@@ -179,6 +183,11 @@ export function fromRows(r: Rows): Garden {
       category: str(p.category),
       expiry: str(p.expiry),
       lowStock: num(p.low_stock),
+      retiredOn: str(p.retired_on),
+      retiredReason: str(p.retired_reason) as Product['retiredReason'],
+      retiredNote: str(p.retired_note),
+      // Rows saved before "Equipment" was renamed.
+      ...(p.category === 'Equipment' ? { category: 'Tools' } : {}),
     })),
     expenses: r.purchases
       .map((e) => ({
@@ -245,6 +254,7 @@ export function fromRows(r: Rows): Garden {
         reason: String(s.reason),
         date: String(s.recorded_on),
         referenceId: str(s.reference_id),
+        note: str(s.note),
       }))
       .sort(byDate),
   };

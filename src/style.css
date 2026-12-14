@@ -1958,3 +1958,320 @@ dialog .btn-quiet {
   font-weight: 600;
   color: var(--ink-2);
 }
+
+/* ---------- Inventory: one list, one way in ---------- */
+.inventory-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.content button.add-entry {
+  min-height: var(--control-h);
+  padding-inline: 18px;
+}
+/* Two or three options in one pill, for switching views or answering one question. */
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.segmented-3 {
+  display: grid;
+  width: 100%;
+}
+.content .segmented button,
+dialog .segmented button {
+  min-height: 38px;
+  padding: 6px 16px;
+  border: 0;
+  white-space: nowrap;
+}
+.content .segmented button[aria-pressed='false'] {
+  background: transparent;
+  color: var(--ink-2);
+}
+.segmented-3 button {
+  padding-inline: 6px;
+  font-size: 13.5px;
+}
+.mode-hint {
+  margin: 8px 2px 0;
+}
+.chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 0 14px;
+  padding-bottom: 2px;
+}
+.dialog-body .chip-row {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin: 0;
+}
+.content button.chip {
+  flex: none;
+  min-height: 34px;
+  padding: 4px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.match-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--sage-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.qty-unit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 8px;
+}
+.more-grid {
+  padding: 4px 0 16px;
+}
+
+.content article.item-row {
+  align-items: center;
+  padding: 0;
+  overflow: hidden;
+}
+.content button.item-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 14px 8px 14px 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-weight: 400;
+}
+.content button.item-open:hover {
+  background: var(--surface-2);
+}
+.item-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.item-meta {
+  font-size: 14.5px;
+  color: var(--ink-2);
+}
+.item-chevron {
+  flex: none;
+  color: var(--ink-3);
+}
+.content button.item-quick {
+  flex: none;
+  margin-right: 12px;
+  min-height: 36px;
+  padding: 4px 14px;
+}
+.is-retired .item-name {
+  color: var(--ink-2);
+}
+.retired-list {
+  margin-top: 18px;
+}
+.retired-list .product-list {
+  padding: 4px 0 14px;
+}
+
+.item-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.item-summary > div {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.item-summary small {
+  display: block;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.item-summary strong {
+  display: block;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.content button.danger-text {
+  color: var(--rose);
+}
+.sheet-subhead {
+  font-size: 17px;
+  font-weight: 500;
+  margin: 4px 0 -4px;
+}
+
+.ledger {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ledger.card {
+  padding: 4px 0;
+}
+.ledger li + li {
+  border-top: 1px solid var(--line);
+}
+.timeline-row,
+.content button.timeline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  justify-content: flex-start;
+}
+.item-sheet .timeline-row {
+  padding-inline: 0;
+}
+.content button.timeline-row:hover {
+  background: var(--surface-2);
+}
+.timeline-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.timeline-title {
+  font-size: 15px;
+  color: var(--ink);
+}
+.timeline-meta {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.timeline-amount {
+  flex: none;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.ledger .dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.dot.kind-bought,
+.dot.kind-expense {
+  background: var(--terracotta);
+}
+.dot.kind-owned,
+.dot.kind-restored {
+  background: var(--sage);
+}
+.dot.kind-used,
+.dot.kind-care,
+.dot.kind-sowing {
+  background: var(--turmeric);
+}
+.dot.kind-broken,
+.dot.kind-lost,
+.dot.kind-discarded {
+  background: var(--rose);
+}
+
+.content article.spend-card h3 {
+  margin-bottom: 10px;
+}
+.spend-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.spend-bars li {
+  display: grid;
+  grid-template-columns: minmax(80px, 110px) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.spend-bars .bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.spend-bars .bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--terracotta);
+}
+.spend-bars strong {
+  color: var(--ink);
+}
+
+/* Log care: one product per row; choosing one opens another row for a mix. */
+.care-products {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+.care-product {
+  display: grid;
+  gap: 8px;
+}
+.care-dose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px auto;
+  gap: 8px;
+  align-items: center;
+}
+.care-products .field-hint svg {
+  vertical-align: -2px;
+}
+@media (max-width: 760px) {
+  .inventory-bar .segmented {
+    flex: 1;
+  }
+  .item-summary strong {
+    font-size: 14px;
+  }
+}
+.chip-row-label {
+  flex-basis: 100%;
+}

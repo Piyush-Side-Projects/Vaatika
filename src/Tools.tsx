@@ -120,7 +120,7 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
         <select name="seed" required aria-label="Seed stock">
           <option value="">Select seed stock</option>
           {g.products
-            .filter((p) => p.category === 'Seeds' && p.unit === 'pieces')
+            .filter((p) => p.category === 'Seeds' && p.unit === 'pieces' && !p.retiredOn)
             .map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({p.quantity})
@@ -138,7 +138,7 @@ export function Tools({ garden: g, save }: { garden: Garden; save: (g: Garden) =
         />
         <textarea name="notes" aria-label="Sowing conditions" placeholder="Sowing conditions" />
         <button>Record sowing</button>
-        <small>Register seeds under Stock, using pieces.</small>
+        <small>Add seeds in Inventory, counted in pieces.</small>
       </form>
       {(g.sowings || []).map((s) => (
         <article key={s.id}>

@@ -45,7 +45,12 @@ export type Product = {
   category?: string;
   expiry?: string;
   lowStock?: number;
+  /** Set when the item broke, was lost or thrown away; it then leaves the active list. */
+  retiredOn?: string;
+  retiredReason?: RetireReason;
+  retiredNote?: string;
 };
+export type RetireReason = 'Broken' | 'Lost' | 'Discarded';
 export type Expense = {
   id: string;
   description: string;
@@ -113,6 +118,7 @@ export type StockMovement = {
   date: string;
   reason: string;
   referenceId?: string;
+  note?: string;
 };
 /** A plant that is still growing (not marked dead). */
 export const isAlive = (p: Plant) => !p.diedOn;
@@ -122,13 +128,23 @@ export const ARCHIVED_NOTE = 'Was archived before Vaatika had a Dead status';
 
 /**
  * Upgrade data saved by older versions: archived plants become dead plants, dated the
- * day they were archived, so they keep their history and can be revived.
+ * day they were archived, so they keep their history and can be revived; the old
+ * "Equipment" category is now "Tools".
  */
 export function upgradeGarden(g: Garden): Garden {
-  if (!g.plants.some((p) => p.archived || p.archivedAt)) return g;
+  let out = g;
+  // "Equipment" became "Tools" when tools got their own Mark broken action.
+  const tools = <T extends { category?: string }>(x: T): T =>
+    x.category === 'Equipment' ? { ...x, category: 'Tools' } : x;
+  if (
+    g.products.some((p) => p.category === 'Equipment') ||
+    g.expenses.some((e) => e.category === 'Equipment')
+  )
+    out = { ...out, products: out.products.map(tools), expenses: out.expenses.map(tools) };
+  if (!g.plants.some((p) => p.archived || p.archivedAt)) return out;
   return {
-    ...g,
-    plants: g.plants.map((p) => {
+    ...out,
+    plants: out.plants.map((p) => {
       if (!p.archived && !p.archivedAt) return p;
       const { archived, archivedAt, ...rest } = p;
       if (!archived || rest.diedOn) return rest;
@@ -185,15 +201,16 @@ export function recordCare(
   if (activity === 'Fertilize' && !productId) throw Error('Select a fertilizer');
   if (productId) {
     const p = g.products.find((p) => p.id === productId);
-    if (
-      !p ||
-      (p.expiry && p.expiry < today()) ||
-      quantity === undefined ||
-      !Number.isFinite(quantity) ||
-      quantity <= 0 ||
-      p.quantity < quantity * selected.length
-    )
-      throw Error('Invalid dose or insufficient stock');
+    if (!p || p.retiredOn) throw Error('That product is no longer in stock');
+    if (p.expiry && p.expiry < today()) throw Error(`${p.name} has expired`);
+    if (quantity === undefined || !Number.isFinite(quantity) || quantity <= 0)
+      throw Error(`Invalid dose: enter the amount of ${p.name} per plant`);
+    const need = quantity * selected.length;
+    if (p.quantity < need)
+      throw Error(
+        `Not enough ${p.name}: ${+p.quantity.toFixed(3)} ${p.unit} left, ` +
+          `this needs ${+need.toFixed(3)} ${p.unit}`,
+      );
   }
   const product = g.products.find((p) => p.id === productId);
   return {
@@ -228,6 +245,49 @@ export function recordCare(
       })),
     ],
   };
+}
+
+/**
+ * Log one care activity that combines several products (e.g. two fertilizers mixed in one
+ * feed). Each product gets its own care record per plant, so each one's stock goes down,
+ * and the note says what it was combined with.
+ */
+export function recordCareMix(
+  g: Garden,
+  ids: string[],
+  activity: string,
+  notes: string,
+  items: { productId: string; quantity: number; label?: string }[],
+  date: string = today(),
+): Garden {
+  const used = items.filter((i) => i.productId);
+  if (new Set(used.map((i) => i.productId)).size !== used.length)
+    throw Error('Each product can be added once');
+  if (used.length < 2)
+    return recordCare(g, ids, activity, notes, used[0]?.productId, used[0]?.quantity, date);
+  const name = (i: (typeof used)[number]) =>
+    i.label || g.products.find((p) => p.id === i.productId)?.name || '';
+  return used.reduce(
+    (next, item) =>
+      recordCare(
+        next,
+        ids,
+        activity,
+        [
+          notes,
+          `Combined with ${used
+            .filter((o) => o !== item)
+            .map(name)
+            .join(', ')}`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        item.productId,
+        item.quantity,
+        date,
+      ),
+    g,
+  );
 }
 
 /** Human-readable message for anything thrown. */
