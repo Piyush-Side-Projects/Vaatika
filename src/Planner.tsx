@@ -71,13 +71,7 @@ export function Planner({
         <div className="field-row" style={{ alignItems: 'end' }}>
           <label className="field">
             Name
-            <input
-              name="name"
-              required
-              maxLength={80}
-              aria-label="e.g. East parapet"
-              placeholder="e.g. East parapet"
-            />
+            <input name="name" required maxLength={80} />
           </label>
           <LengthField label="Width" base="m" name="width" required plainLabel />
           <LengthField label="Length" base="m" name="length" required plainLabel />

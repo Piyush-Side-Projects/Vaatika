@@ -793,7 +793,7 @@ function DeadForm({
           <span className="field-label">
             Cause or note <small>optional</small>
           </span>
-          <textarea name="note" maxLength={500} placeholder="e.g. Root rot after heavy rain" />
+          <textarea name="note" maxLength={500} />
         </label>
         {error && (
           <p role="alert" className="alert">
