@@ -204,14 +204,13 @@ function PlantForm({
               }
               required
               maxLength={120}
-              placeholder="e.g. Pomegranate"
             />
           </label>
           <label className="field">
             <span className="field-label">
               Variety <small>optional</small>
             </span>
-            <input value={d.variety} onChange={set('variety')} maxLength={120} placeholder="e.g. Bhagwa" />
+            <input value={d.variety} onChange={set('variety')} maxLength={120} />
           </label>
         </div>
         <div className="field-grid field-grid-3">
@@ -289,12 +288,7 @@ function PlantForm({
             </div>
             <label className="field">
               <span className="field-label">Soil mix</span>
-              <input
-                value={d.soilMix}
-                onChange={set('soilMix')}
-                maxLength={300}
-                placeholder="e.g. 40% soil, 30% compost, 30% cocopeat"
-              />
+              <input value={d.soilMix} onChange={set('soilMix')} maxLength={300} />
             </label>
           </div>
         </details>
@@ -302,12 +296,7 @@ function PlantForm({
           <span className="field-label">
             Notes <small>optional</small>
           </span>
-          <textarea
-            value={d.notes}
-            onChange={set('notes')}
-            maxLength={4000}
-            placeholder="Where you bought it, grafted or seed grown, anything worth remembering"
-          />
+          <textarea value={d.notes} onChange={set('notes')} maxLength={4000} />
         </label>
         {error && (
           <p role="alert" className="alert">

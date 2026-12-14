@@ -62,6 +62,7 @@ test('migration files split into statements and apply once', async () => {
     '0003_dead_plants_units.sql',
     '0004_unified_inventory.sql',
     '0005_drop_deleted_item_purchases.sql',
+    '0006_care_batches.sql',
   ]);
   assert.deepEqual(await migrate(env.DB, migrations), []);
   const tables = env.DB.raw
@@ -219,6 +220,7 @@ test('a dead plant round trips, and archived plants become dead in the migration
     '0003_dead_plants_units.sql',
     '0004_unified_inventory.sql',
     '0005_drop_deleted_item_purchases.sql',
+    '0006_care_batches.sql',
   ]);
   const rows = db.prepare('SELECT id, died_on, death_note, archived_at FROM plants ORDER BY id').all();
   assert.equal(rows[0].id, 'old-archived');
@@ -413,6 +415,7 @@ test('equipment becomes tools in the migration, and a broken tool round trips', 
   assert.deepEqual(await migrate(env.DB, migrations), [
     '0004_unified_inventory.sql',
     '0005_drop_deleted_item_purchases.sql',
+    '0006_care_batches.sql',
   ]);
   assert.equal(db.prepare("SELECT category FROM inventory WHERE id = 't'").get().category, 'Tools');
   assert.equal(db.prepare("SELECT category FROM purchases WHERE id = 'e'").get().category, 'Tools');
@@ -454,7 +457,10 @@ test('purchases of deleted items are removed from spending in the migration', as
   buy.run('of-kept-item', gid, 'kept', 'Compost', 100, 1);
   buy.run('of-deleted-item', gid, null, 'Neem oil', 250, 100);
   buy.run('standalone', gid, null, 'Gardener visit', 300, null);
-  assert.deepEqual(await migrate(env.DB, migrations), ['0005_drop_deleted_item_purchases.sql']);
+  assert.deepEqual(await migrate(env.DB, migrations), [
+    '0005_drop_deleted_item_purchases.sql',
+    '0006_care_batches.sql',
+  ]);
   assert.deepEqual(
     db
       .prepare('SELECT id FROM purchases ORDER BY id')

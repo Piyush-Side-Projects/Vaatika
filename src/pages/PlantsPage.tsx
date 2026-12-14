@@ -1,6 +1,17 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, Camera, HeartCrack, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
-import { errorText, isAlive, markDead, revive, today, uid, type Garden, type Plant } from '../model';
+import {
+  amount,
+  careBatches,
+  errorText,
+  isAlive,
+  markDead,
+  revive,
+  today,
+  uid,
+  type Garden,
+  type Plant,
+} from '../model';
 import { tasks } from '../care-engine';
 import { deletePlant, observe } from '../garden-tools';
 import { catalogById } from '../data/catalog';
@@ -246,20 +257,26 @@ function PlantDetail({
   const rules = (g.careRules || []).filter((r) => r.plantId === p.id);
   const upcoming = tasks(g, date, 365).filter((t) => t.plantId === p.id);
   const history = [
-    ...g.care
-      .filter((c) => c.plantId === p.id)
-      .map((c) => ({
-        id: c.id,
-        date: c.date,
-        activity: c.activity,
-        text: [
-          g.products.find((x) => x.id === c.productId)?.name,
-          c.quantity != null ? `${c.quantity} ${c.unit || ''}` : '',
-          c.notes,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      })),
+    // A mixed feed is one entry here too, with this plant's share of each product.
+    ...careBatches(
+      g,
+      g.care.filter((c) => c.plantId === p.id),
+    ).map((b) => ({
+      id: b.key,
+      date: b.date,
+      activity: b.activity,
+      text: [
+        b.products
+          .map(
+            (x) =>
+              `${g.products.find((y) => y.id === x.productId)?.name || 'Deleted item'} ${amount(x.total)} ${x.unit}`,
+          )
+          .join(' + '),
+        b.notes,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    })),
     ...(g.observations || [])
       .filter((o) => o.plantId === p.id)
       .map((o) => ({
@@ -324,7 +341,7 @@ function PlantDetail({
             )}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div className="plant-hero-actions">
           <button className="btn-quiet icon-btn" aria-label="Edit plant" title="Edit" onClick={edit}>
             <Pencil size={17} />
           </button>
@@ -793,7 +810,7 @@ function DeadForm({
           <span className="field-label">
             Cause or note <small>optional</small>
           </span>
-          <textarea name="note" maxLength={500} placeholder="e.g. Root rot after heavy rain" />
+          <textarea name="note" maxLength={500} />
         </label>
         {error && (
           <p role="alert" className="alert">

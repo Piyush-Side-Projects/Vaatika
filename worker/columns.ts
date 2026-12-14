@@ -63,6 +63,7 @@ export const COLUMNS: Record<Table, readonly string[]> = {
     'product_id',
     'quantity',
     'unit',
+    'batch_id',
   ],
   garden_observations: [
     'id',

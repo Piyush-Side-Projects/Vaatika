@@ -603,7 +603,7 @@ function Seeds({ garden: g, save }: { garden: Garden; save: (g: Garden) => void 
         </div>
         <label className="field">
           <span className="field-label">Sowing conditions</span>
-          <textarea name="notes" placeholder="Tray, soil, soaked overnight…" />
+          <textarea name="notes" />
         </label>
         <button className="btn" style={{ justifySelf: 'start' }}>
           Record sowing

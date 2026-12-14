@@ -502,7 +502,6 @@ function AddEntry({
               value={name}
               onChange={(e) => setName(e.target.value)}
               list={mode === 'expense' ? undefined : 'inventory-names'}
-              placeholder={mode === 'expense' ? 'e.g. Gardener visit' : 'e.g. Vermicompost, Neem oil, Trowel'}
               autoComplete="off"
             />
             <datalist id="inventory-names">
@@ -743,7 +742,7 @@ function UseItem({
           </Label>
         </div>
         <Label text="What for" hint="optional">
-          <input name="note" maxLength={300} placeholder="e.g. Potting mix for new beds, spilled" />
+          <input name="note" maxLength={300} />
         </Label>
         <p className="field-hint">
           Used it on plants? Logging care (feed, spray, repot) with this item also takes it off the stock.
@@ -809,7 +808,7 @@ function RetireItem({
           </Label>
         </div>
         <Label text="Note" hint="optional">
-          <input name="note" maxLength={300} placeholder="e.g. Blade snapped, left at the nursery" />
+          <input name="note" maxLength={300} />
         </Label>
         <p className="field-hint">
           {many

@@ -171,10 +171,9 @@ test('care can combine several products, each taking its own stock', () => {
   assert.equal(n.care.length, 4);
   assert.equal(n.products[0].quantity, 4.6);
   assert.equal(n.products[1].quantity, 0.9);
-  assert.match(
-    n.care.find((c) => c.productId === vc.id).notes,
-    /Mixed in water · Combined with Bone meal 50 g/,
-  );
+  // All four records are one log: same batch, the note kept as written.
+  assert.equal(new Set(n.care.map((c) => c.batchId)).size, 1);
+  assert.ok(n.care.every((c) => c.notes === 'Mixed in water'));
   // One product is the same as before.
   assert.equal(
     recordCareMix(g, ['a'], 'Fertilize', '', [{ productId: vc.id, quantity: 1 }]).care[0].notes,
@@ -267,4 +266,123 @@ test('a total amount is shared among plants by pot size', async () => {
       recordCare(g, ['big', 'small'], 'Fertilize', '', g.products[0].id, splitByPot(g, ['big', 'small'], 6)),
     /Not enough/,
   );
+});
+
+test('a combined log is one journal entry that can be edited and deleted', async () => {
+  const { careBatches, deleteCareBatch, editCareBatch, splitByPot, upgradeGarden } =
+    await import('../src/model.ts');
+  let g = buy(empty, { quantity: 30 });
+  g = recordEntry(g, {
+    mode: 'bought',
+    name: 'Neem khali',
+    category: 'Fertilizers',
+    quantity: 5,
+    unit: 'kg',
+    amount: 90,
+    date: day,
+  });
+  g = {
+    ...g,
+    plants: [
+      { id: 'a', name: 'Fig', potDiameter: 60, status: 'Healthy' },
+      { id: 'b', name: 'Guava', potDiameter: 30, status: 'Healthy' },
+      { id: 'c', name: 'Lemon', potDiameter: 30, status: 'Healthy' },
+    ],
+  };
+  const [vc, nk] = g.products;
+  const ids = ['a', 'b', 'c'];
+  // Shares are rounded to 2 decimals and still add up to the total.
+  const share = splitByPot(g, ids, 2.5);
+  assert.deepEqual(share, { a: 1.67, b: 0.42, c: 0.41 });
+  let n = recordCareMix(g, ids, 'Fertilize', '1:10', [
+    { productId: vc.id, quantity: splitByPot(g, ids, 25) },
+    { productId: nk.id, quantity: share },
+  ]);
+  // Separately logged care for one plant stays its own entry.
+  n = recordCareMix(n, ['b'], 'Water', '', []);
+  const batches = careBatches(n);
+  assert.equal(batches.length, 2);
+  const mix = batches.find((b) => b.activity === 'Fertilize');
+  assert.deepEqual(mix.plantIds, ids);
+  assert.deepEqual(
+    mix.products.map((p) => +p.total.toFixed(6)),
+    [25, 2.5],
+  );
+  assert.equal(n.products[0].quantity, 5);
+
+  // Edit: fewer plants, less compost. Stock reflects only the edited log.
+  const e = editCareBatch(
+    n,
+    mix.key,
+    ['a', 'b'],
+    'Fertilize',
+    'edited',
+    [{ productId: vc.id, quantity: splitByPot(n, ['a', 'b'], 10) }],
+    today(),
+  );
+  assert.equal(+e.products[0].quantity.toFixed(6), 20);
+  assert.equal(+e.products[1].quantity.toFixed(6), 5);
+  assert.equal(careBatches(e).length, 2);
+  assert.equal(e.care.filter((c) => c.activity === 'Fertilize').length, 2);
+
+  // Delete puts stock back and removes the stock movements.
+  const d = deleteCareBatch(n, mix.key);
+  assert.deepEqual([+d.products[0].quantity.toFixed(6), +d.products[1].quantity.toFixed(6)], [30, 5]);
+  assert.equal(d.care.length, 1);
+  assert.ok(!(d.stock || []).some((s) => s.reason === 'Care'));
+
+  // Logs saved before grouping (a "Combined with" note per product) are grouped on load, and
+  // deleting one refunds stock with a new movement.
+  const old = {
+    ...g,
+    care: [
+      {
+        id: '1',
+        plantId: 'a',
+        activity: 'Fertilize',
+        date: day,
+        notes: '1:10 · Combined with Neem khali 2 kg total',
+        productId: vc.id,
+        quantity: 1.5,
+        unit: 'kg',
+      },
+      {
+        id: '2',
+        plantId: 'b',
+        activity: 'Fertilize',
+        date: day,
+        notes: '1:10 · Combined with Neem khali 2 kg total',
+        productId: vc.id,
+        quantity: 0.5,
+        unit: 'kg',
+      },
+      {
+        id: '3',
+        plantId: 'a',
+        activity: 'Fertilize',
+        date: day,
+        notes: '1:10 · Combined with Vermicompost 2 kg total',
+        productId: nk.id,
+        quantity: 1.5,
+        unit: 'kg',
+      },
+      {
+        id: '4',
+        plantId: 'b',
+        activity: 'Fertilize',
+        date: day,
+        notes: '1:10 · Combined with Vermicompost 2 kg total',
+        productId: nk.id,
+        quantity: 0.5,
+        unit: 'kg',
+      },
+    ],
+  };
+  const up = upgradeGarden(old);
+  const [legacy] = careBatches(up);
+  assert.equal(careBatches(up).length, 1);
+  assert.equal(legacy.notes, '1:10');
+  const r = deleteCareBatch(up, legacy.key);
+  assert.equal(r.products[0].quantity, 32);
+  assert.equal(r.stock.at(-1).reason, 'Care undone');
 });
