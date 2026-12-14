@@ -105,7 +105,11 @@ export function JournalPage({
                           {activityLabel[c.activity] || c.activity} {name(c.plantId)}
                         </strong>
                         <div style={{ fontSize: 14, color: 'var(--ink-2)' }}>
-                          {[product && `${product.name} ${c.quantity ?? ''} ${c.unit ?? ''}`.trim(), c.notes]
+                          {[
+                            product &&
+                              `${product.name} ${c.quantity != null ? +c.quantity.toPrecision(3) : ''} ${c.unit ?? ''}`.trim(),
+                            c.notes,
+                          ]
                             .filter(Boolean)
                             .join(' · ')}
                         </div>

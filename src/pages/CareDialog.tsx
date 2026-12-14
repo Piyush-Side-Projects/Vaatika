@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Dialog } from '../ui/Dialog';
 import { ACTIVITIES, activityIcon, actClass } from '../ui/icons';
 import { Plus, X } from 'lucide-react';
-import { recordCareMix, today, errorText, type Garden } from '../model';
+import { recordCareMix, splitByPot, today, errorText, DEFAULT_POT_CM, type Garden } from '../model';
 import { compatibleUnits, convert, isDurable } from '../inventory';
 import { PlantPicker } from '../ui/PlantPicker';
+import { useUnits } from '../ui/LengthField';
+import { formatLength } from '../units';
 
 type Line = { productId: string; dose: string; unit: string };
 
@@ -89,11 +91,14 @@ function CareForm({
             .map((l) => {
               const p = g.products.find((x) => x.id === l.productId)!;
               const unit = l.unit || p.unit;
-              if (l.dose.trim() === '') throw Error(`Enter the amount of ${p.name} per plant`);
+              if (l.dose.trim() === '') throw Error(`Enter how much ${p.name} you used in total`);
+              const total = Number(l.dose);
+              if (!(total > 0)) throw Error(`Enter how much ${p.name} you used in total`);
               return {
                 productId: p.id,
-                quantity: convert(Number(l.dose), unit, p.unit),
-                label: `${p.name} ${l.dose} ${unit}`,
+                // The total is shared among the plants by pot size.
+                quantity: splitByPot(g, ids, convert(total, unit, p.unit)),
+                label: `${p.name} ${l.dose} ${unit}${ids.length > 1 ? ' total' : ''}`,
               };
             });
           save(
@@ -178,8 +183,8 @@ function CareForm({
                         min="0"
                         step="any"
                         inputMode="decimal"
-                        aria-label={`Amount of ${p.name} per plant`}
-                        placeholder="Per plant"
+                        aria-label={`Total ${p.name} used`}
+                        placeholder={ids.length > 1 ? 'Total used' : 'Amount used'}
                         value={l.dose}
                         onChange={(e) => setLine(i, { dose: e.target.value })}
                         required
@@ -204,6 +209,9 @@ function CareForm({
                         </button>
                       )}
                     </div>
+                  )}
+                  {p && ids.length > 1 && Number(l.dose) > 0 && (
+                    <SplitPreview garden={g} ids={ids} total={Number(l.dose)} unit={l.unit || p.unit} />
                   )}
                 </div>
               );
@@ -240,3 +248,47 @@ function CareForm({
 }
 
 const productUnit = (g: Garden, id?: string) => g.products.find((p) => p.id === id)?.unit || '';
+
+/** How a total is shared out: plants grouped by pot size, with each plant's amount. */
+function SplitPreview({
+  garden: g,
+  ids,
+  total,
+  unit,
+}: {
+  garden: Garden;
+  ids: string[];
+  total: number;
+  unit: string;
+}) {
+  const units = useUnits();
+  const share = splitByPot(g, ids, total);
+  const groups = new Map<string, { n: number; each: number; size: number }>();
+  for (const id of ids) {
+    const d = g.plants.find((p) => p.id === id)?.potDiameter;
+    const label = d ? `${formatLength(d, 'cm', units)} pot` : 'No pot size';
+    const cur = groups.get(label);
+    groups.set(label, { n: (cur?.n ?? 0) + 1, each: share[id], size: d || DEFAULT_POT_CM });
+  }
+  const amount = (q: number) => `${+q.toPrecision(3)} ${unit}`;
+  const rows = [...groups].sort((a, b) => b[1].size - a[1].size);
+  return (
+    <div className="care-split" aria-live="polite">
+      <span>Split by pot size</span>
+      <ul>
+        {rows.map(([label, r]) => (
+          <li key={label}>
+            <span>
+              {label}
+              {r.n > 1 && <small> × {r.n}</small>}
+            </span>
+            <span>{amount(r.each)} each</span>
+          </li>
+        ))}
+      </ul>
+      {groups.has('No pot size') && (
+        <small>Plants with no pot size count as {formatLength(DEFAULT_POT_CM, 'cm', units)}.</small>
+      )}
+    </div>
+  );
+}

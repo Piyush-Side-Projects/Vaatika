@@ -193,10 +193,13 @@ export function recordCare(
   activity: string,
   notes: string,
   productId?: string,
-  quantity?: number,
+  quantity?: number | Record<string, number>,
   date: string = today(),
 ): Garden {
   const selected = [...new Set(ids)];
+  // A number is the amount each plant got; a map gives each plant its own share.
+  const each = (id: string) => (typeof quantity === 'number' ? quantity : quantity?.[id]);
+  const total = selected.reduce((sum, id) => sum + (each(id) ?? 0), 0);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date > today())
     throw Error('Choose a date that is not in the future');
   if (!['Water', 'Fertilize', 'Prune', 'Spray', 'Repot'].includes(activity))
@@ -208,10 +211,10 @@ export function recordCare(
     const p = g.products.find((p) => p.id === productId);
     if (!p || p.retiredOn) throw Error('That product is no longer in stock');
     if (p.expiry && p.expiry < today()) throw Error(`${p.name} has expired`);
-    if (quantity === undefined || !Number.isFinite(quantity) || quantity <= 0)
-      throw Error(`Invalid dose: enter the amount of ${p.name} per plant`);
-    const need = quantity * selected.length;
-    if (p.quantity < need)
+    if (selected.some((id) => !(Number.isFinite(each(id)) && each(id)! > 0)))
+      throw Error(`Invalid amount: enter how much ${p.name} you used`);
+    const need = total;
+    if (p.quantity < need - 1e-9)
       throw Error(
         `Not enough ${p.name}: ${+p.quantity.toFixed(3)} ${p.unit} left, ` +
           `this needs ${+need.toFixed(3)} ${p.unit}`,
@@ -226,7 +229,7 @@ export function recordCare(
           {
             id: uid(),
             productId: product.id,
-            delta: -quantity! * selected.length,
+            delta: -total,
             unit: product.unit,
             date,
             reason: 'Care',
@@ -234,7 +237,7 @@ export function recordCare(
         ]
       : g.stock,
     products: g.products.map((p) =>
-      p.id === productId ? { ...p, quantity: p.quantity - quantity! * selected.length } : p,
+      p.id === productId ? { ...p, quantity: Math.max(0, p.quantity - total) } : p,
     ),
     care: [
       ...g.care,
@@ -245,11 +248,29 @@ export function recordCare(
         date,
         notes,
         productId,
-        quantity,
+        quantity: product ? each(plantId) : undefined,
         unit: product?.unit,
       })),
     ],
   };
+}
+
+/** Pot diameter assumed for a plant whose pot size was never entered (same as the layout). */
+export const DEFAULT_POT_CM = 30;
+
+/**
+ * Split a total amount among plants by pot size. Shares follow the pot's top area
+ * (diameter squared), the usual way top-dressing and feed doses scale between pots: an
+ * 18 in pot gets about 2.25 times a 12 in pot. Plants with no pot size count as 30 cm.
+ */
+export function splitByPot(g: Garden, ids: string[], total: number): Record<string, number> {
+  const selected = [...new Set(ids)];
+  const weight = (id: string) => {
+    const d = g.plants.find((p) => p.id === id)?.potDiameter;
+    return (d && d > 0 ? d : DEFAULT_POT_CM) ** 2;
+  };
+  const sum = selected.reduce((s, id) => s + weight(id), 0);
+  return Object.fromEntries(selected.map((id) => [id, sum ? (total * weight(id)) / sum : 0]));
 }
 
 /**
@@ -262,7 +283,7 @@ export function recordCareMix(
   ids: string[],
   activity: string,
   notes: string,
-  items: { productId: string; quantity: number; label?: string }[],
+  items: { productId: string; quantity: number | Record<string, number>; label?: string }[],
   date: string = today(),
 ): Garden {
   const used = items.filter((i) => i.productId);

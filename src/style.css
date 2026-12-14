@@ -2261,6 +2261,33 @@ dialog .segmented button {
   gap: 8px;
   align-items: center;
 }
+.care-split {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.care-split > span {
+  font-weight: 600;
+}
+.care-split ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.care-split li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.care-split small {
+  color: var(--ink-3);
+}
 .care-products .field-hint svg {
   vertical-align: -2px;
 }
