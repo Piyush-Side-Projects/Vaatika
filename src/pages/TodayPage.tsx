@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CloudRain, MapPin, Plus, RefreshCw, Sun } from 'lucide-react';
-import { today, type Garden, type GardenSettings } from '../model';
+import { careBatches, today, type Garden, type GardenSettings } from '../model';
 import { tasks } from '../care-engine';
 import { advise, describe, fetchForecast, type Forecast } from '../weather';
 import { ActivityIcon, activityLabel } from '../ui/icons';
@@ -47,7 +47,9 @@ export function TodayPage({
   const advice = forecast ? advise(forecast, g, date) : [];
   const month = date.slice(0, 7);
   const live = g.plants.filter((p) => !p.diedOn);
-  const recent = [...g.care].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  const recent = careBatches(g)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Suprabhat' : hour < 17 ? 'Namaste' : 'Shubh sandhya';
   const t0 = forecast?.days.find((d) => d.date === date) || forecast?.days[0];
@@ -255,12 +257,14 @@ export function TodayPage({
             </div>
             {recent.length ? (
               recent.map((c) => (
-                <div className="task" key={c.id}>
+                <div className="task" key={c.key}>
                   <ActivityIcon activity={c.activity} />
                   <div className="task-body">
                     <strong>
                       {activityLabel[c.activity] || c.activity}{' '}
-                      {g.plants.find((p) => p.id === c.plantId)?.name}
+                      {c.plantIds.length > 1
+                        ? `${c.plantIds.length} plants`
+                        : g.plants.find((p) => p.id === c.plantIds[0])?.name}
                     </strong>
                     <span>{relativeDay(c.date)}</span>
                   </div>

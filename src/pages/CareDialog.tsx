@@ -2,7 +2,17 @@ import { useState } from 'react';
 import { Dialog } from '../ui/Dialog';
 import { ACTIVITIES, activityIcon, actClass } from '../ui/icons';
 import { Plus, X } from 'lucide-react';
-import { recordCareMix, splitByPot, today, errorText, DEFAULT_POT_CM, type Garden } from '../model';
+import {
+  amount,
+  careBatches,
+  editCareBatch,
+  recordCareMix,
+  splitByPot,
+  today,
+  errorText,
+  DEFAULT_POT_CM,
+  type Garden,
+} from '../model';
 import { compatibleUnits, convert, isDurable } from '../inventory';
 import { PlantPicker } from '../ui/PlantPicker';
 import { useUnits } from '../ui/LengthField';
@@ -10,7 +20,8 @@ import { formatLength } from '../units';
 
 type Line = { productId: string; dose: string; unit: string };
 
-export type CareRequest = { plantIds: string[]; activity: string; productId?: string };
+/** `batchKey` opens an existing log (a journal entry) for editing. */
+export type CareRequest = { plantIds: string[]; activity: string; productId?: string; batchKey?: string };
 
 /** Log a care activity for one or more plants, with optional product use from inventory. */
 export function CareDialog({
@@ -25,7 +36,7 @@ export function CareDialog({
   save: (g: Garden) => void;
 }) {
   return (
-    <Dialog open={!!request} title="Log care" onClose={onClose}>
+    <Dialog open={!!request} title={request?.batchKey ? 'Edit care log' : 'Log care'} onClose={onClose}>
       {request && (
         <CareForm key={JSON.stringify(request)} garden={g} request={request} onDone={onClose} save={save} />
       )}
@@ -44,15 +55,25 @@ function CareForm({
   onDone: () => void;
   save: (g: Garden) => void;
 }) {
-  const live = g.plants.filter((p) => !p.diedOn);
-  const [ids, setIds] = useState<string[]>(request.plantIds);
-  const [activity, setActivity] = useState(request.activity);
-  const [lines, setLines] = useState<Line[]>(() => [
-    { productId: request.productId || '', dose: '', unit: productUnit(g, request.productId) },
-    ...(request.productId && ['Fertilize', 'Spray'].includes(request.activity)
-      ? [{ productId: '', dose: '', unit: '' }]
-      : []),
-  ]);
+  const editing = request.batchKey ? careBatches(g).find((b) => b.key === request.batchKey) : undefined;
+  const live = g.plants.filter((p) => !p.diedOn || editing?.plantIds.includes(p.id));
+  const [ids, setIds] = useState<string[]>(editing?.plantIds ?? request.plantIds);
+  const [activity, setActivity] = useState(editing?.activity ?? request.activity);
+  const [lines, setLines] = useState<Line[]>(() =>
+    editing
+      ? [
+          ...editing.products.map((p) => ({ productId: p.productId, dose: amount(p.total), unit: p.unit })),
+          ...(['Fertilize', 'Spray'].includes(editing.activity) || !editing.products.length
+            ? [{ productId: '', dose: '', unit: '' }]
+            : []),
+        ]
+      : [
+          { productId: request.productId || '', dose: '', unit: productUnit(g, request.productId) },
+          ...(request.productId && ['Fertilize', 'Spray'].includes(request.activity)
+            ? [{ productId: '', dose: '', unit: '' }]
+            : []),
+        ],
+  );
   const [error, setError] = useState('');
   const products = g.products.filter(
     (p) =>
@@ -98,18 +119,14 @@ function CareForm({
                 productId: p.id,
                 // The total is shared among the plants by pot size.
                 quantity: splitByPot(g, ids, convert(total, unit, p.unit)),
-                label: `${p.name} ${l.dose} ${unit}${ids.length > 1 ? ' total' : ''}`,
               };
             });
+          const notes = String(f.get('notes') || '').trim();
+          const date = String(f.get('date'));
           save(
-            recordCareMix(
-              g,
-              ids,
-              activity,
-              String(f.get('notes') || '').trim(),
-              items,
-              String(f.get('date')),
-            ),
+            editing
+              ? editCareBatch(g, editing.key, ids, activity, notes, items, date)
+              : recordCareMix(g, ids, activity, notes, items, date),
           );
           onDone();
         } catch (err) {
@@ -144,7 +161,7 @@ function CareForm({
         )}
         <label className="field">
           Date
-          <input name="date" type="date" defaultValue={today()} max={today()} required />
+          <input name="date" type="date" defaultValue={editing?.date ?? today()} max={today()} required />
         </label>
         {showProduct && (
           <div className="care-products">
@@ -172,7 +189,7 @@ function CareForm({
                       .filter((x) => !taken.has(x.id))
                       .map((x) => (
                         <option key={x.id} value={x.id}>
-                          {x.name} ({+x.quantity.toFixed(3)} {x.unit} left)
+                          {x.name} ({amount(x.quantity)} {x.unit} left)
                         </option>
                       ))}
                   </select>
@@ -229,7 +246,7 @@ function CareForm({
         )}
         <label className="field">
           Notes <small>(dilution, method, what you saw)</small>
-          <textarea name="notes" maxLength={2000} />
+          <textarea name="notes" maxLength={2000} defaultValue={editing?.notes} />
         </label>
         {error && (
           <p role="alert" className="alert">
@@ -241,7 +258,7 @@ function CareForm({
         <button type="button" className="btn-quiet" onClick={onDone}>
           Cancel
         </button>
-        <button disabled={!ids.length}>Save to journal</button>
+        <button disabled={!ids.length}>{editing ? 'Save changes' : 'Save to journal'}</button>
       </div>
     </form>
   );
@@ -270,7 +287,7 @@ function SplitPreview({
     const cur = groups.get(label);
     groups.set(label, { n: (cur?.n ?? 0) + 1, each: share[id], size: d || DEFAULT_POT_CM });
   }
-  const amount = (q: number) => `${+q.toPrecision(3)} ${unit}`;
+  const show = (q: number) => `${amount(q)} ${unit}`;
   const rows = [...groups].sort((a, b) => b[1].size - a[1].size);
   return (
     <div className="care-split" aria-live="polite">
@@ -282,7 +299,7 @@ function SplitPreview({
               {label}
               {r.n > 1 && <small> × {r.n}</small>}
             </span>
-            <span>{amount(r.each)} each</span>
+            <span>{show(r.each)} each</span>
           </li>
         ))}
       </ul>
