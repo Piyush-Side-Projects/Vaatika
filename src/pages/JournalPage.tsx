@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
-import type { Garden } from '../model';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { amount, careBatches, deleteCareBatch, type CareBatch, type Garden } from '../model';
+import { Dialog } from '../ui/Dialog';
 import { GardenRecords } from '../GardenRecords';
 import { ActivityIcon, activityLabel, ACTIVITIES } from '../ui/icons';
 import { longDate } from '../ui/format';
@@ -19,12 +20,19 @@ export function JournalPage({
   const [tab, setTab] = useState<'care' | 'notes'>('care');
   const [query, setQuery] = useState('');
   const [activity, setActivity] = useState('');
+  const [removing, setRemoving] = useState<CareBatch | null>(null);
   const name = (id?: string) => g.plants.find((p) => p.id === id)?.name || '';
-  const entries = g.care
+  const productName = (id: string) => g.products.find((p) => p.id === id)?.name || 'Deleted item';
+  const all = careBatches(g);
+  // A log made for several plants or with a mix of products is one entry.
+  const entries = all
     .filter(
-      (c) =>
-        (!activity || c.activity === activity) &&
-        [name(c.plantId), c.notes, c.activity].join(' ').toLowerCase().includes(query.toLowerCase()),
+      (b) =>
+        (!activity || b.activity === activity) &&
+        [...b.plantIds.map(name), ...b.products.map((p) => productName(p.productId)), b.notes, b.activity]
+          .join(' ')
+          .toLowerCase()
+          .includes(query.toLowerCase()),
     )
     .sort((a, b) => b.date.localeCompare(a.date));
   const byMonth = new Map<string, typeof entries>();
@@ -34,7 +42,9 @@ export function JournalPage({
     <>
       <div className="page-head">
         <div>
-          <p className="eyebrow">{g.care.length} care entries</p>
+          <p className="eyebrow">
+            {all.length} care {all.length === 1 ? 'entry' : 'entries'}
+          </p>
           <h1 className="page-title">Journal</h1>
         </div>
         <button
@@ -95,34 +105,130 @@ export function JournalPage({
                 <span className="muted">{list.length}</span>
               </div>
               <ul className="timeline">
-                {list.map((c) => {
-                  const product = g.products.find((p) => p.id === c.productId);
-                  return (
-                    <li key={c.id}>
-                      <ActivityIcon activity={c.activity} />
-                      <div style={{ flex: 1 }}>
-                        <strong>
-                          {activityLabel[c.activity] || c.activity} {name(c.plantId)}
-                        </strong>
-                        <div style={{ fontSize: 14, color: 'var(--ink-2)' }}>
-                          {[
-                            product &&
-                              `${product.name} ${c.quantity != null ? +c.quantity.toPrecision(3) : ''} ${c.unit ?? ''}`.trim(),
-                            c.notes,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </div>
-                      </div>
-                      <time dateTime={c.date}>{longDate(c.date)}</time>
-                    </li>
-                  );
-                })}
+                {list.map((b) => (
+                  <JournalEntry
+                    key={b.key}
+                    batch={b}
+                    name={name}
+                    productName={productName}
+                    onEdit={() => logCare({ plantIds: b.plantIds, activity: b.activity, batchKey: b.key })}
+                    onDelete={() => setRemoving(b)}
+                  />
+                ))}
               </ul>
             </section>
           ))}
         </>
       )}
+      <Dialog open={!!removing} title="Delete this care log?" onClose={() => setRemoving(null)}>
+        {removing && (
+          <>
+            <div className="dialog-body">
+              <p>
+                {activityLabel[removing.activity] || removing.activity}{' '}
+                {removing.plantIds.length === 1
+                  ? name(removing.plantIds[0])
+                  : `${removing.plantIds.length} plants`}{' '}
+                on {longDate(removing.date)} will be removed from the journal and from each plant's history.
+              </p>
+              {removing.products.length > 0 && (
+                <p className="muted">
+                  Goes back into stock:{' '}
+                  {removing.products
+                    .map((p) => `${productName(p.productId)} ${amount(p.total)} ${p.unit}`)
+                    .join(', ')}
+                  .
+                </p>
+              )}
+            </div>
+            <div className="dialog-foot">
+              <button type="button" className="btn-quiet" onClick={() => setRemoving(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => {
+                  save(deleteCareBatch(g, removing.key));
+                  setRemoving(null);
+                }}
+              >
+                <Trash2 size={16} aria-hidden="true" /> Delete
+              </button>
+            </div>
+          </>
+        )}
+      </Dialog>
     </>
+  );
+}
+
+/** One care log: who it was for, each product's total, and how it was split between plants. */
+function JournalEntry({
+  batch: b,
+  name,
+  productName,
+  onEdit,
+  onDelete,
+}: {
+  batch: CareBatch;
+  name: (id: string) => string;
+  productName: (id: string) => string;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const many = b.plantIds.length > 1;
+  const names = b.plantIds.map(name);
+  const shown =
+    names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ');
+  return (
+    <li className="journal-entry">
+      <ActivityIcon activity={b.activity} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="journal-entry-head">
+          <strong>
+            {activityLabel[b.activity] || b.activity} {many ? `${b.plantIds.length} plants` : names[0]}
+          </strong>
+          <time dateTime={b.date}>{longDate(b.date)}</time>
+        </div>
+        {many && <div className="journal-entry-plants">{shown}</div>}
+        <div style={{ fontSize: 14, color: 'var(--ink-2)' }}>
+          {[
+            b.products
+              .map((p) => `${productName(p.productId)} ${amount(p.total)} ${p.unit}${many ? ' total' : ''}`)
+              .join(' + '),
+            b.notes,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+        {many && b.products.length > 0 && (
+          <details className="journal-split">
+            <summary>Split by plant</summary>
+            <ul>
+              {b.plantIds.map((id) => (
+                <li key={id}>
+                  <span>{name(id)}</span>
+                  <span>
+                    {b.products
+                      .filter((p) => p.perPlant[id] != null)
+                      .map((p) => `${productName(p.productId)} ${amount(p.perPlant[id])} ${p.unit}`)
+                      .join(' + ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <div className="journal-entry-actions">
+          <button type="button" className="btn-quiet btn-sm" onClick={onEdit}>
+            <Pencil size={14} aria-hidden="true" /> Edit
+          </button>
+          <button type="button" className="btn-quiet btn-sm" onClick={onDelete}>
+            <Trash2 size={14} aria-hidden="true" /> Delete
+          </button>
+        </div>
+      </div>
+    </li>
   );
 }

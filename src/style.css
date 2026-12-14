@@ -2302,3 +2302,48 @@ dialog .segmented button {
 .chip-row-label {
   flex-basis: 100%;
 }
+
+/* Journal: one entry per care log, with its split between plants and edit/delete. */
+.journal-entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.journal-entry-head time {
+  flex: none;
+}
+.journal-entry-plants {
+  font-size: 13.5px;
+  color: var(--ink-3);
+  margin: 1px 0 2px;
+}
+.journal-split {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.journal-split summary {
+  cursor: pointer;
+  color: var(--terracotta-ink);
+  font-weight: 600;
+}
+.journal-split ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.timeline .journal-split li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  border: 0;
+}
+.journal-entry-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}

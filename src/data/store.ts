@@ -156,7 +156,9 @@ export class CloudStore implements GardenStore {
       return await this.run(async () => {
         await this.flush();
         const { garden: row, rows } = await api.garden();
-        const garden = fromRows(rows);
+        const raw = fromRows(rows);
+        // Upgrades (e.g. grouping old mixed-feed logs) sync back with the next change.
+        const garden = upgradeGarden(raw);
         for (const p of garden.plants) for (const ph of p.photos || []) ph.url = photoUrl(ph.path!);
         const settings: GardenSettings = {
           name: row.name,
@@ -165,7 +167,7 @@ export class CloudStore implements GardenStore {
           longitude: row.longitude ?? undefined,
           units: row.units === 'imperial' ? 'imperial' : 'metric',
         };
-        this.write({ gardenId: row.id, synced: toRows(garden, row.id), garden, settings });
+        this.write({ gardenId: row.id, synced: toRows(raw, row.id), garden, settings });
         return { garden: structuredClone(garden), settings };
       });
     } catch (e) {

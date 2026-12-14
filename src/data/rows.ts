@@ -96,6 +96,7 @@ export function toRows(g: Garden, gardenId: string): Rows {
       product_id: n(c.productId),
       quantity: n(c.quantity),
       unit: n(c.unit),
+      batch_id: n(c.batchId),
     })),
     garden_observations: (g.observations || []).map((o) => ({
       id: o.id,
@@ -211,6 +212,7 @@ export function fromRows(r: Rows): Garden {
         productId: str(c.product_id),
         quantity: num(c.quantity),
         unit: str(c.unit),
+        batchId: str(c.batch_id),
       }))
       .sort(byDate),
     careRules: r.care_rules.map((c) => ({
