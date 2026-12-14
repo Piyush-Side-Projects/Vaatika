@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tasks, validateRule, inspection } from '../src/care-engine.ts';
+import { tasks, validateRule, inspection, addRules } from '../src/care-engine.ts';
 const rule = {
   id: 'r',
   plantId: 'p',
@@ -43,3 +43,23 @@ test('dead plants get no reminders', () =>
 test('invalid interval rejected', () => assert.throws(() => validateRule(g, { ...rule, intervalDays: 0 })));
 test('flowering and monsoon guidance', () =>
   assert.match(inspection(g.plants[0], '2026-08-01'), /drainage.*flowers/));
+
+test('addRules adds one reminder per chosen plant and skips ones that already have it', () => {
+  const garden = {
+    plants: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3', diedOn: '2026-01-01' }],
+    products: [],
+    careRules: [{ id: 'old', plantId: 'p1', activity: 'Water', intervalDays: 2, startOn: '2026-12-01' }],
+  };
+  let n = 0;
+  const base = { activity: 'Water', intervalDays: 3, startOn: '2026-12-14' };
+  const { garden: next, added, skipped } = addRules(garden, ['p1', 'p2'], base, () => `r${++n}`);
+  assert.equal(added, 1);
+  assert.equal(skipped, 1);
+  assert.deepEqual(
+    next.careRules.map((r) => r.plantId),
+    ['p1', 'p2'],
+  );
+  assert.throws(() => addRules(next, ['p1', 'p2'], base), /already have/);
+  assert.throws(() => addRules(garden, [], base), /at least one/);
+  assert.throws(() => addRules(garden, ['p3'], base), /Invalid care rule/);
+});

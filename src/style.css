@@ -1842,6 +1842,44 @@ dialog .btn-quiet {
 }
 
 /* ---------- Care plan rows ---------- */
+.rule-create {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  margin: 0 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.rule-create h3 {
+  font-size: 19px;
+  font-weight: 500;
+}
+.rule-create p {
+  margin: 2px 0 0;
+}
+.rule-create button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rule-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.notice {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--sage-soft);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--sage) 35%, transparent);
+  margin: 0 0 16px;
+}
 .content article.rule-row {
   display: flex;
   align-items: center;

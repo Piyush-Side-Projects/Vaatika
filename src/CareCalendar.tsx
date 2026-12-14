@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { type Garden, uid, today, errorText } from './model';
-import { tasks, validateRule } from './care-engine';
+import { tasks, addRules } from './care-engine';
+import { Dialog } from './ui/Dialog';
+import { PlantPicker } from './ui/PlantPicker';
 import { plantGuidance } from './guidance';
 import { PlantAvatar } from './ui/PlantAvatar';
 export function CareCalendar({
@@ -13,8 +16,9 @@ export function CareCalendar({
   prepare: (ids: string[], activity: string, product?: string) => void;
 }) {
   const [range, R] = useState(7),
-    [error, E] = useState(''),
-    [filter, F] = useState('');
+    [filter, F] = useState(''),
+    [creating, setCreating] = useState(false),
+    [notice, setNotice] = useState('');
   const date = today();
   const list = tasks(g, date, range).filter((t) => !filter || t.plantId === filter);
   const done = g.care.filter(
@@ -46,88 +50,33 @@ export function CareCalendar({
         Review reminders, not automatic treatment instructions. Seasonal guidance assumes a broad Indian
         climate; inspect actual conditions.
       </p>
-      {error && (
-        <p role="alert" className="alert">
-          {error}
+      <div className="rule-create">
+        <div>
+          <h3>Recurring reviews</h3>
+          <p className="muted">Set a reminder for one plant, several, or all of them at once.</p>
+        </div>
+        <button type="button" onClick={() => setCreating(true)}>
+          <Plus size={18} aria-hidden="true" /> Create recurring review
+        </button>
+      </div>
+      {notice && (
+        <p role="status" className="notice">
+          {notice}
         </p>
       )}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          try {
-            const f = new FormData(e.currentTarget);
-            const rule = {
-              id: uid(),
-              plantId: String(f.get('plant')),
-              activity: String(f.get('activity')),
-              intervalDays: Number(f.get('interval')),
-              startOn: String(f.get('start')),
-              productId: String(f.get('product') || '') || undefined,
-            };
-            validateRule(g, rule);
-            if (
-              (g.careRules || []).some(
-                (r) =>
-                  r.plantId === rule.plantId &&
-                  r.activity === rule.activity &&
-                  r.productId === rule.productId,
-              )
-            )
-              throw Error('Matching rule already exists');
-            save({ ...g, careRules: [...(g.careRules || []), rule] });
-            E('');
-            e.currentTarget.reset();
-          } catch (err) {
-            E(errorText(err));
-          }
-        }}
-      >
-        <h3>Create recurring review</h3>
-        <label>
-          Plant
-          <select name="plant" required>
-            <option value="">Select plant</option>
-            {g.plants
-              .filter((p) => !p.diedOn)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.variety ? ` · ${p.variety}` : ''} ({g.zones.find((z) => z.id === p.zoneId)?.name})
-                </option>
-              ))}
-          </select>
-        </label>
-        <label>
-          Activity
-          <select name="activity">
-            {['Water', 'Fertilize', 'Prune', 'Spray', 'Repot'].map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Product
-          <select name="product">
-            <option value="">No product</option>
-            {g.products
-              .filter((p) => !p.retiredOn)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label>
-          Review interval (days)
-          <input name="interval" type="number" min="1" max="365" required />
-        </label>
-        <label>
-          First review
-          <input name="start" type="date" defaultValue={date} required />
-        </label>
-        <button>Add reminder</button>
-      </form>
+      <Dialog open={creating} title="Create recurring review" onClose={() => setCreating(false)}>
+        {creating && (
+          <RuleForm
+            garden={g}
+            onCancel={() => setCreating(false)}
+            onSave={(next, msg) => {
+              save(next);
+              setNotice(msg);
+              setCreating(false);
+            }}
+          />
+        )}
+      </Dialog>
       <h3>Scheduled reviews</h3>
       {!list.length && (
         <p className="muted list-empty">
@@ -136,7 +85,7 @@ export function CareCalendar({
           </strong>
           {(g.careRules || []).length
             ? 'Your reminders are all done or not due yet.'
-            : 'You have no reminders yet. Add one with the form above, for example water every 2 days.'}
+            : 'You have no reminders yet. Use Create recurring review above, for example water every 2 days.'}
         </p>
       )}
       {list.map((t) => (
@@ -232,5 +181,102 @@ export function CareCalendar({
           </article>
         ))}
     </section>
+  );
+}
+
+const ACTIVITIES = ['Water', 'Fertilize', 'Prune', 'Spray', 'Repot'];
+
+function RuleForm({
+  garden: g,
+  onCancel,
+  onSave,
+}: {
+  garden: Garden;
+  onCancel: () => void;
+  onSave: (g: Garden, notice: string) => void;
+}) {
+  const live = g.plants.filter((p) => !p.diedOn);
+  const [ids, setIds] = useState<string[]>([]);
+  const [activity, setActivity] = useState('Water');
+  const [error, setError] = useState('');
+  const showProduct = activity === 'Fertilize' || activity === 'Spray' || activity === 'Repot';
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        try {
+          const interval = Number(f.get('interval'));
+          if (!Number.isInteger(interval) || interval < 1 || interval > 365)
+            throw Error('Enter a review interval between 1 and 365 days');
+          const productId = (showProduct && String(f.get('product') || '')) || undefined;
+          if (activity === 'Fertilize' && !productId) throw Error('Choose the fertilizer to review');
+          const { garden, added, skipped } = addRules(
+            g,
+            ids,
+            { activity, intervalDays: interval, startOn: String(f.get('start')), productId },
+            uid,
+          );
+          const plants = `${added} plant${added === 1 ? '' : 's'}`;
+          onSave(
+            garden,
+            `Added ${activity.toLowerCase()} reminder every ${interval} day${interval === 1 ? '' : 's'} for ${plants}` +
+              (skipped ? `. ${skipped} already had it, so they were left as they were.` : '.'),
+          );
+        } catch (err) {
+          setError(errorText(err));
+        }
+      }}
+    >
+      <div className="dialog-body">
+        <PlantPicker garden={g} plants={live} value={ids} onChange={setIds} />
+        <div className="rule-fields">
+          <label>
+            Activity
+            <select name="activity" value={activity} onChange={(e) => setActivity(e.target.value)}>
+              {ACTIVITIES.map((a) => (
+                <option key={a}>{a}</option>
+              ))}
+            </select>
+          </label>
+          {showProduct && (
+            <label>
+              Product{activity === 'Fertilize' ? '' : ' (optional)'}
+              <select name="product" required={activity === 'Fertilize'}>
+                <option value="">{activity === 'Fertilize' ? 'Select product' : 'No product'}</option>
+                {g.products
+                  .filter((p) => !p.retiredOn)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Every (days)
+            <input name="interval" type="number" inputMode="numeric" min="1" max="365" required />
+          </label>
+          <label>
+            First review
+            <input name="start" type="date" defaultValue={today()} required />
+          </label>
+        </div>
+        {error && (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="dialog-foot">
+        <button type="button" className="btn-quiet" onClick={onCancel}>
+          Cancel
+        </button>
+        <button disabled={!ids.length}>
+          {ids.length > 1 ? `Add reminder for ${ids.length} plants` : 'Add reminder'}
+        </button>
+      </div>
+    </form>
   );
 }
