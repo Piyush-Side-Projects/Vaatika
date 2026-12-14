@@ -324,7 +324,7 @@ function PlantDetail({
             )}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div className="plant-hero-actions">
           <button className="btn-quiet icon-btn" aria-label="Edit plant" title="Edit" onClick={edit}>
             <Pencil size={17} />
           </button>

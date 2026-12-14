@@ -887,14 +887,18 @@ select:disabled {
   height: 18px;
 }
 .care-actions {
+  /* Always three equal columns, so the six plant actions sit as two even
+     rows of three (and the five in Log care as 3 + 2), on every screen. */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .content button.care-btn {
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
   min-height: 78px;
+  padding-inline: 6px;
   border-radius: var(--radius-sm);
   background: var(--act-soft);
   color: var(--act);
@@ -1190,6 +1194,22 @@ select:disabled {
   gap: 18px;
   align-items: center;
   margin-bottom: 18px;
+}
+.plant-hero-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+/* On narrow phones the edit / dead / delete buttons get their own row, so
+   they never sit on top of the stage and date chips. */
+@media (max-width: 480px) {
+  .plant-hero {
+    flex-wrap: wrap;
+  }
+  .plant-hero-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 .plant-hero h2 {
   font-size: 30px;
