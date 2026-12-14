@@ -76,8 +76,10 @@ function useRoute() {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  const go = useCallback((page: string, id?: string) => {
+  /** Open a page. keepPlace leaves the scroll position alone, e.g. when a phone sheet opens over a list. */
+  const go = useCallback((page: string, id?: string, keepPlace = false) => {
     window.location.hash = `/${page}${id ? '/' + encodeURIComponent(id) : ''}`;
+    if (keepPlace) return;
     document.getElementById('main')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, []);
@@ -340,7 +342,7 @@ function Ledger({ store, signOut }: { store: GardenStore; signOut?: () => void }
               garden={g}
               save={save}
               selectedId={route.id}
-              select={(id) => go('plants', id)}
+              select={(id) => go('plants', id, window.innerWidth <= 980)}
               logCare={setCare}
               store={store}
             />

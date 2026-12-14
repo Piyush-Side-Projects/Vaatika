@@ -5,6 +5,9 @@ import {
   SprayCan,
   Shovel,
   ShoppingBasket,
+  Bug,
+  Ruler,
+  NotebookPen,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -18,6 +21,9 @@ export const activityIcon: Record<string, LucideIcon> = {
   Prune: Scissors,
   Repot: Shovel,
   Harvest: ShoppingBasket,
+  Pest: Bug,
+  Growth: Ruler,
+  Diary: NotebookPen,
 };
 export const activityLabel: Record<string, string> = {
   Water: 'Watered',
@@ -26,6 +32,9 @@ export const activityLabel: Record<string, string> = {
   Prune: 'Pruned',
   Repot: 'Repotted',
   Harvest: 'Harvested',
+  Pest: 'Pest noted',
+  Growth: 'Measured',
+  Diary: 'Note',
 };
 export const actClass = (a: string) => `act-${a.toLowerCase()}`;
 

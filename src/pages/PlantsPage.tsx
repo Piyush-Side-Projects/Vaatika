@@ -11,6 +11,7 @@ import { Dialog } from '../ui/Dialog';
 import { useUnits } from '../ui/LengthField';
 import { formatLength } from '../units';
 import { SearchInput } from '../ui/SearchInput';
+import { useWide } from '../ui/useMedia';
 import { PlantFormDialog } from './PlantForm';
 import type { CareRequest } from './CareDialog';
 import type { GardenStore } from '../data/store';
@@ -54,7 +55,7 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
     setZone('');
     setStatus('alive');
   };
-  const wide = window.innerWidth > 980;
+  const wide = useWide();
   // Only show a plant that is in the list as filtered, so a plant that was marked dead or deleted
   // never lingers in the detail pane.
   const selected = list.find((p) => p.id === selectedId) || (wide ? list[0] : undefined);
@@ -64,6 +65,20 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
     const next = list[i + 1] || list[i - 1];
     select(wide ? next?.id : undefined);
   };
+
+  const detail = (p: Plant) => (
+    <PlantDetail
+      key={p.id}
+      garden={g}
+      plant={p}
+      save={save}
+      logCare={logCare}
+      store={store}
+      edit={() => setForm({ open: true, editing: p })}
+      onRemoved={removed}
+      inSheet={!wide}
+    />
+  );
 
   return (
     <>
@@ -174,19 +189,18 @@ export function PlantsPage({ garden: g, save, selectedId, select, logCare, store
               )}
             </div>
           </div>
-          {selected && (
-            <PlantDetail
-              key={selected.id}
-              garden={g}
-              plant={selected}
-              save={save}
-              logCare={logCare}
-              store={store}
-              edit={() => setForm({ open: true, editing: selected })}
-              onRemoved={removed}
-            />
-          )}
+          {selected && wide && detail(selected)}
         </div>
+      )}
+      {!wide && (
+        <Dialog
+          open={!!selected}
+          title={selected?.name ?? 'Plant'}
+          onClose={() => select(undefined)}
+          className="sheet-tall"
+        >
+          {selected && detail(selected)}
+        </Dialog>
       )}
       <PlantFormDialog
         garden={g}
@@ -208,6 +222,7 @@ function PlantDetail({
   edit,
   store,
   onRemoved,
+  inSheet = false,
 }: {
   garden: Garden;
   plant: Plant;
@@ -216,6 +231,8 @@ function PlantDetail({
   edit: () => void;
   store: GardenStore;
   onRemoved: (id: string) => void;
+  /** Shown in a phone sheet, which has its own frame. */
+  inSheet?: boolean;
 }) {
   const [harvest, setHarvest] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -279,7 +296,11 @@ function PlantDetail({
   };
 
   return (
-    <article className="card" aria-label={`${p.name} details`} style={{ margin: 0 }}>
+    <article
+      className={inSheet ? 'plant-detail in-sheet' : 'card plant-detail'}
+      aria-label={`${p.name} details`}
+      style={{ margin: 0 }}
+    >
       <div className={`plant-hero${alive ? '' : ' is-dead'}`}>
         <PlantAvatar plant={p} large />
         <div style={{ flex: 1, minWidth: 0 }}>

@@ -4,6 +4,8 @@ import { observe } from './garden-tools';
 import { PlantAvatar } from './ui/PlantAvatar';
 import { LengthField, useUnits } from './ui/LengthField';
 import { formatLength } from './units';
+import { Dialog } from './ui/Dialog';
+import { useWide } from './ui/useMedia';
 export function GardenRecords({
   garden: g,
   save,
@@ -16,8 +18,125 @@ export function GardenRecords({
   const [kind, K] = useState<Observation['kind']>(journal ? 'Diary' : 'Growth'),
     [plant, P] = useState(''),
     [error, E] = useState(''),
-    [saved, setSaved] = useState(0);
+    [saved, setSaved] = useState(0),
+    [sheet, setSheet] = useState(false),
+    [notice, setNotice] = useState('');
   const units = useUnits();
+  const wide = useWide();
+  const plantName = (id: string) => g.plants.find((p) => p.id === id)?.name;
+  /** Pick a plant and what to record. Big screens fill the side panel; phones open a sheet. */
+  const start = (id: string, k: Observation['kind']) => {
+    P(id);
+    K(k);
+    E('');
+    setNotice('');
+    if (!wide) setSheet(true);
+  };
+  const submit = (inDialog: boolean) => (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    try {
+      const f = new FormData(e.currentTarget);
+      const n = (k: string) => (String(f.get(k) || '').trim() ? Number(f.get(k)) : undefined);
+      const plantId = String(f.get('plant') || '') || undefined;
+      save(
+        observe(g, {
+          id: uid(),
+          kind,
+          plantId,
+          date: String(f.get('date')),
+          height: n('height'),
+          canopy: n('canopy'),
+          weight: n('weight'),
+          count: n('count'),
+          notes: String(f.get('notes') || ''),
+        }),
+      );
+      setSaved((n) => n + 1);
+      setNotice(`Saved ${kind.toLowerCase()} record${plantId ? ` for ${plantName(plantId)}` : ''}.`);
+      E('');
+      if (inDialog) setSheet(false);
+    } catch (err) {
+      E(errorText(err));
+    }
+  };
+  const errorBox = error && (
+    <p role="alert" className="alert">
+      {error}
+    </p>
+  );
+  const recordForm = (inDialog: boolean) => {
+    const L = (text: string, input: React.ReactNode, wideField = false) => (
+      <label className={inDialog ? 'field' + (wideField ? ' span-all' : '') : undefined}>
+        {inDialog ? <span className="field-label">{text}</span> : <span>{text}</span>}
+        {input}
+      </label>
+    );
+    const notesLabel = kind === 'Pest' ? 'What you saw, where, how bad, and what you did' : 'Notes';
+    const fields = (
+      <>
+        {L(
+          'Plant',
+          <select name="plant" required={kind !== 'Diary'} defaultValue={plant}>
+            <option value="">{kind === 'Diary' ? 'Whole garden' : 'Select plant'}</option>
+            {g.plants
+              .filter((p) => !p.diedOn || p.id === plant)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.variety ? ` · ${p.variety}` : ''}
+                </option>
+              ))}
+          </select>,
+        )}
+        {L('Date', <input name="date" type="date" defaultValue={today()} max={today()} required />)}
+        {kind === 'Growth' && (
+          <>
+            <LengthField label="Height" base="cm" name="height" plainLabel={!inDialog} />
+            <LengthField label="Canopy diameter" base="cm" name="canopy" plainLabel={!inDialog} />
+          </>
+        )}
+        {kind === 'Harvest' && (
+          <>
+            {L('Weight (kg)', <input name="weight" type="number" min="0" step="any" inputMode="decimal" />)}
+            {L('Fruit count', <input name="count" type="number" min="0" step="1" inputMode="numeric" />)}
+          </>
+        )}
+        {L(notesLabel, <textarea name="notes" maxLength={2000} />, true)}
+      </>
+    );
+    const key = kind + ':' + plant + ':' + saved;
+    if (inDialog)
+      return (
+        <form key={key} onSubmit={submit(true)}>
+          <div className="dialog-body">
+            <div className="field-grid">{fields}</div>
+            {errorBox}
+          </div>
+          <div className="dialog-foot">
+            <button type="button" className="btn-quiet" onClick={() => setSheet(false)}>
+              Cancel
+            </button>
+            <button>Save {kind.toLowerCase()}</button>
+          </div>
+        </form>
+      );
+    return (
+      <form key={key} className="record-form" onSubmit={submit(false)}>
+        <h3>
+          Record {kind.toLowerCase()}
+          {!journal && plant ? ` · ${plantName(plant)}` : ''}
+        </h3>
+        {fields}
+        {errorBox}
+        <button>Save record</button>
+        {notice && (
+          <p className="muted" role="status">
+            {notice}
+          </p>
+        )}
+      </form>
+    );
+  };
   const len = (cm: number) => formatLength(cm, 'cm', units);
   const records = (g.observations || [])
     .filter((o) => o.kind === kind && (!plant || o.plantId === plant))
@@ -28,69 +147,62 @@ export function GardenRecords({
   return (
     <section>
       {!journal && (
-        <>
-          <h3>Your onboarded plants</h3>
-          {!g.plants.some((p) => !p.diedOn) && (
-            <p className="muted list-empty">
-              <strong>No plants to track yet</strong>
-              Add a plant on the Plants page, then record its height and harvests here.
-            </p>
-          )}
-          <div className="record-plants">
-            {g.plants
-              .filter((p) => !p.diedOn)
-              .map((p) => {
-                const history = (g.observations || []).filter((o) => o.plantId === p.id);
-                const latest = history
-                  .filter((o) => o.kind === 'Growth')
-                  .sort((a, b) => b.date.localeCompare(a.date))[0];
-                const harvest = history.filter((o) => o.kind === 'Harvest');
-                return (
-                  <article key={p.id} className={plant === p.id ? 'selected-plant' : ''}>
-                    <div className="record-head">
-                      <PlantAvatar plant={p} />
-                      <div>
-                        <button
-                          className="plant-choice"
-                          aria-pressed={plant === p.id}
-                          onClick={() => P(p.id)}
-                        >
-                          {p.name}
-                        </button>
-                        <small>
-                          {p.species} · {g.zones.find((z) => z.id === p.zoneId)?.name || 'No zone'}
-                        </small>
+        <div className={wide ? 'records-layout' : undefined}>
+          <div>
+            <h3>Your onboarded plants</h3>
+            {!g.plants.some((p) => !p.diedOn) && (
+              <p className="muted list-empty">
+                <strong>No plants to track yet</strong>
+                Add a plant on the Plants page, then record its height and harvests here.
+              </p>
+            )}
+            <div className="record-plants">
+              {g.plants
+                .filter((p) => !p.diedOn)
+                .map((p) => {
+                  const history = (g.observations || []).filter((o) => o.plantId === p.id);
+                  const latest = history
+                    .filter((o) => o.kind === 'Growth')
+                    .sort((a, b) => b.date.localeCompare(a.date))[0];
+                  const harvest = history.filter((o) => o.kind === 'Harvest');
+                  return (
+                    <article key={p.id} className={plant === p.id ? 'selected-plant' : ''}>
+                      <div className="record-head">
+                        <PlantAvatar plant={p} />
+                        <div>
+                          <button
+                            className="plant-choice"
+                            aria-pressed={plant === p.id}
+                            onClick={() => P(p.id)}
+                          >
+                            {p.name}
+                          </button>
+                          <small>
+                            {p.species} · {g.zones.find((z) => z.id === p.zoneId)?.name || 'No zone'}
+                          </small>
+                        </div>
                       </div>
-                    </div>
-                    <p>
-                      {latest?.height != null ? len(latest.height) + ' tall' : 'Height not measured yet'} ·{' '}
-                      {harvest.length
-                        ? harvest.reduce((s, o) => s + (o.weight || 0), 0).toFixed(2) + ' kg harvested'
-                        : 'Nothing harvested yet'}
-                    </p>
-                    <div className="plant-toolbar">
-                      <button
-                        onClick={() => {
-                          P(p.id);
-                          K('Growth');
-                        }}
-                      >
-                        Record growth
-                      </button>
-                      <button
-                        onClick={() => {
-                          P(p.id);
-                          K('Harvest');
-                        }}
-                      >
-                        Record harvest
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+                      <p>
+                        {latest?.height != null ? len(latest.height) + ' tall' : 'Height not measured yet'} ·{' '}
+                        {harvest.length
+                          ? harvest.reduce((s, o) => s + (o.weight || 0), 0).toFixed(2) + ' kg harvested'
+                          : 'Nothing harvested yet'}
+                      </p>
+                      <div className="row-buttons">
+                        <button className="btn-sm" onClick={() => start(p.id, 'Growth')}>
+                          Record growth
+                        </button>
+                        <button className="btn-sm" onClick={() => start(p.id, 'Harvest')}>
+                          Record harvest
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
           </div>
-        </>
+          {wide && <aside className="records-panel">{recordForm(false)}</aside>}
+        </div>
       )}
       <div className="plant-toolbar">
         {(journal ? ['Diary', 'Pest'] : ['Growth', 'Harvest']).map((k) => (
@@ -106,78 +218,18 @@ export function GardenRecords({
             </option>
           ))}
         </select>
+        {!journal && !wide && (
+          <button className="toolbar-action" onClick={() => start(plant, kind)}>
+            Record {kind.toLowerCase()}
+          </button>
+        )}
       </div>
-      {error && (
-        <p role="alert" className="alert">
-          {error}
+      {journal && recordForm(false)}
+      {!journal && !wide && notice && (
+        <p className="banner" role="status">
+          {notice}
         </p>
       )}
-      <form
-        key={kind + ':' + plant + ':' + saved}
-        onSubmit={(e) => {
-          e.preventDefault();
-          try {
-            const f = new FormData(e.currentTarget);
-            const n = (k: string) => (String(f.get(k) || '').trim() ? Number(f.get(k)) : undefined);
-            save(
-              observe(g, {
-                id: uid(),
-                kind,
-                plantId: String(f.get('plant') || '') || undefined,
-                date: String(f.get('date')),
-                height: n('height'),
-                canopy: n('canopy'),
-                weight: n('weight'),
-                count: n('count'),
-                notes: String(f.get('notes') || ''),
-              }),
-            );
-            setSaved((n) => n + 1);
-            E('');
-          } catch (err) {
-            E(errorText(err));
-          }
-        }}
-      >
-        <h3>Record {kind.toLowerCase()}</h3>
-        <select name="plant" aria-label="Plant" required={kind !== 'Diary'} defaultValue={plant}>
-          <option value="">Select plant / general diary</option>
-          {g.plants.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <input name="date" type="date" defaultValue={today()} max={today()} required />
-        {kind === 'Growth' && (
-          <>
-            <LengthField label="Height" base="cm" name="height" plainLabel />
-            <LengthField label="Canopy diameter" base="cm" name="canopy" plainLabel />
-          </>
-        )}
-        {kind === 'Harvest' && (
-          <>
-            <label>
-              Weight (kg)
-              <input name="weight" type="number" min="0" step="any" />
-            </label>
-            <label>
-              Fruit count
-              <input name="count" type="number" min="0" step="1" />
-            </label>
-          </>
-        )}
-        <textarea
-          name="notes"
-          aria-label={
-            kind === 'Pest' ? 'Observed symptoms, affected area, severity and action taken' : 'Notes'
-          }
-          placeholder={
-            kind === 'Pest' ? 'Observed symptoms, affected area, severity and action taken' : 'Notes'
-          }
-        />
-        <button>Save record</button>
-      </form>
       {kind === 'Growth' && plant && (
         <article>
           <h3>Height history</h3>
@@ -223,7 +275,7 @@ export function GardenRecords({
             </svg>
           ) : (
             <p className="muted">
-              No height measured for this plant yet. Use Record growth above to add the first one.
+              No height measured for this plant yet. Use Record growth to add the first one.
             </p>
           )}
           <small>Measurements shown in sequence, not proportional time intervals.</small>
@@ -265,9 +317,9 @@ export function GardenRecords({
             {plant ? ` for ${g.plants.find((p) => p.id === plant)?.name}` : ''} yet
           </strong>
           {kind === 'Growth'
-            ? 'Measure the height now and then and save it with the form above.'
+            ? 'Measure the height now and then and save it with Record growth.'
             : kind === 'Harvest'
-              ? 'When you pick something, save its weight or count with the form above.'
+              ? 'When you pick something, save its weight or count with Record harvest.'
               : kind === 'Pest'
                 ? 'Note any pest or disease you spot with the form above.'
                 : 'Write a note about the garden with the form above.'}
@@ -290,6 +342,15 @@ export function GardenRecords({
             </p>
           </article>
         ))}
+      {!journal && !wide && (
+        <Dialog
+          open={sheet}
+          title={`Record ${kind.toLowerCase()}${plant ? ` · ${plantName(plant)}` : ''}`}
+          onClose={() => setSheet(false)}
+        >
+          {sheet && recordForm(true)}
+        </Dialog>
+      )}
     </section>
   );
 }

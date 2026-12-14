@@ -7,7 +7,9 @@ export function Dialog({
   title,
   onClose,
   children,
+  className,
 }: {
+  className?: string;
   open: boolean;
   title: string;
   onClose: () => void;
@@ -21,7 +23,13 @@ export function Dialog({
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="dialog-title" onCancel={onClose}>
+    <dialog
+      ref={ref}
+      className={className}
+      onClose={onClose}
+      aria-labelledby="dialog-title"
+      onCancel={onClose}
+    >
       {open && (
         <>
           <div className="dialog-head">

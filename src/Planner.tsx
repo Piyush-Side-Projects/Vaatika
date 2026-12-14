@@ -239,28 +239,49 @@ export function Planner({
                   ? `${formatLength(p.x, 'm', units)} from the left, ${formatLength(p.y, 'm', units)} from the top`
                   : 'Not placed in this spot yet'}
               </p>
-              <button onClick={() => openPlant(p.id)}>Open plant profile</button>{' '}
-              <button
-                onClick={() =>
-                  save({
-                    ...g,
-                    plants: g.plants.map((a) => (a.id === p.id ? { ...a, x: undefined, y: undefined } : a)),
-                  })
-                }
-              >
-                Remove placement
-              </button>
+              <div className="row-buttons">
+                <button className="btn-quiet" onClick={() => openPlant(p.id)}>
+                  Open plant profile
+                </button>
+                <button
+                  className="btn-quiet"
+                  onClick={() =>
+                    save({
+                      ...g,
+                      plants: g.plants.map((a) => (a.id === p.id ? { ...a, x: undefined, y: undefined } : a)),
+                    })
+                  }
+                >
+                  Remove placement
+                </button>
+              </div>
               <form
-                key={p.id + units}
+                className="coords-form"
+                key={p.id + units + (p.x ?? '') + ':' + (p.y ?? '')}
                 onSubmit={(e) => {
                   e.preventDefault();
                   const f = new FormData(e.currentTarget);
                   place(p.id, Number(f.get('x')), Number(f.get('y')));
                 }}
               >
-                <LengthField label="From the left (X)" base="m" name="x" required plainLabel />
-                <LengthField label="From the top (Y)" base="m" name="y" required plainLabel />
-                <button>Set coordinates</button>
+                <h4>Place by measurement</h4>
+                <div className="field-row">
+                  <LengthField
+                    label="From the left (X)"
+                    base="m"
+                    name="x"
+                    required
+                    defaultValue={p.zoneId === z.id ? p.x : undefined}
+                  />
+                  <LengthField
+                    label="From the top (Y)"
+                    base="m"
+                    name="y"
+                    required
+                    defaultValue={p.zoneId === z.id ? p.y : undefined}
+                  />
+                </div>
+                <button>Set position</button>
               </form>
             </article>
           )}
