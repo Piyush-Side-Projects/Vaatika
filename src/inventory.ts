@@ -127,6 +127,8 @@ export function updateProduct(g: Garden, p: Product): Garden {
 export function productUsage(g: Garden, id: string) {
   return {
     purchases: g.expenses.filter((e) => e.productId === id).length,
+    spent:
+      g.expenses.filter((e) => e.productId === id).reduce((t, e) => t + Math.round(e.amount * 100), 0) / 100,
     care: g.care.filter((c) => c.productId === id).length,
     rules: (g.careRules || []).filter((r) => r.productId === id).length,
     sowings: (g.sowings || []).filter((s) => s.productId === id).length,
@@ -134,8 +136,10 @@ export function productUsage(g: Garden, id: string) {
 }
 
 /**
- * Delete a product. Spending and care history are kept (with the product's name written
- * into them), reminders that use it are removed, and its stock ledger and sowings go with it.
+ * Delete a product, as if it had never been entered: its purchases leave the spending
+ * totals, and its stock ledger, sowings and reminders go with it. Care history is kept,
+ * with the product's name written into the note. (To keep the money spent on something
+ * that broke or was lost, mark it broken instead.)
  */
 export function deleteProduct(g: Garden, id: string): Garden {
   const p = g.products.find((x) => x.id === id);
@@ -144,7 +148,7 @@ export function deleteProduct(g: Garden, id: string): Garden {
   return {
     ...g,
     products: g.products.filter((x) => x.id !== id),
-    expenses: g.expenses.map((e) => (e.productId === id ? { ...e, productId: undefined } : e)),
+    expenses: g.expenses.filter((e) => e.productId !== id),
     care: g.care.map((c) =>
       c.productId === id
         ? {

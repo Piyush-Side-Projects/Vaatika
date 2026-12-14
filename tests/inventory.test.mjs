@@ -57,7 +57,7 @@ test('editing stock records a correction, not an expense', async () => {
   assert.throws(() => updateProduct(g, { id: 'p', name: ' ', unit: 'kg', quantity: 2 }));
 });
 
-test('deleting a product keeps spending and care history', async () => {
+test('deleting a product removes its spending and keeps care history', async () => {
   const { deleteProduct } = await import('../src/inventory.ts');
   let g = {
     ...empty,
@@ -82,8 +82,7 @@ test('deleting a product keeps spending and care history', async () => {
   };
   const n = deleteProduct(g, 'p');
   assert.equal(n.products.length, 0);
-  assert.equal(n.expenses.length, 1);
-  assert.equal(n.expenses[0].productId, undefined);
+  assert.equal(n.expenses.length, 0, 'its purchase no longer counts as spending');
   assert.equal(n.care.length, 1);
   assert.equal(n.care[0].productId, undefined);
   assert.match(n.care[0].notes, /Compost 200 g · side dress/);

@@ -61,6 +61,7 @@ test('migration files split into statements and apply once', async () => {
     '0002_photo_files.sql',
     '0003_dead_plants_units.sql',
     '0004_unified_inventory.sql',
+    '0005_drop_deleted_item_purchases.sql',
   ]);
   assert.deepEqual(await migrate(env.DB, migrations), []);
   const tables = env.DB.raw
@@ -217,6 +218,7 @@ test('a dead plant round trips, and archived plants become dead in the migration
   assert.deepEqual(await migrate(env.DB, migrations), [
     '0003_dead_plants_units.sql',
     '0004_unified_inventory.sql',
+    '0005_drop_deleted_item_purchases.sql',
   ]);
   const rows = db.prepare('SELECT id, died_on, death_note, archived_at FROM plants ORDER BY id').all();
   assert.equal(rows[0].id, 'old-archived');
@@ -408,7 +410,10 @@ test('equipment becomes tools in the migration, and a broken tool round trips', 
   db.prepare(
     "INSERT INTO purchases (id, garden_id, product_id, description, category, amount, purchased_on, quantity) VALUES ('e', ?, 't', 'Shears', 'Equipment', 450, '2026-12-01', 1)",
   ).run(gid);
-  assert.deepEqual(await migrate(env.DB, migrations), ['0004_unified_inventory.sql']);
+  assert.deepEqual(await migrate(env.DB, migrations), [
+    '0004_unified_inventory.sql',
+    '0005_drop_deleted_item_purchases.sql',
+  ]);
   assert.equal(db.prepare("SELECT category FROM inventory WHERE id = 't'").get().category, 'Tools');
   assert.equal(db.prepare("SELECT category FROM purchases WHERE id = 'e'").get().category, 'Tools');
 
@@ -430,4 +435,31 @@ test('equipment becomes tools in the migration, and a broken tool round trips', 
   );
   const move = again.stock.find((s) => s.productId === 't');
   assert.deepEqual([move.reason, move.delta, move.note], ['Broken', -1, 'Blade snapped']);
+});
+
+test('purchases of deleted items are removed from spending in the migration', async () => {
+  await migrate(
+    env.DB,
+    migrations.filter((m) => m.name < '0005'),
+  );
+  const gid = crypto.randomUUID();
+  const db = env.DB.raw;
+  db.prepare("INSERT INTO gardens (id, name) VALUES (?, 'G')").run(gid);
+  db.prepare(
+    "INSERT INTO inventory (id, garden_id, name, unit, quantity, category) VALUES ('kept', ?, 'Compost', 'kg', 1, 'Fertilizers')",
+  ).run(gid);
+  const buy = db.prepare(
+    "INSERT INTO purchases (id, garden_id, product_id, description, category, amount, purchased_on, quantity) VALUES (?, ?, ?, ?, 'Fertilizers', ?, '2026-12-01', ?)",
+  );
+  buy.run('of-kept-item', gid, 'kept', 'Compost', 100, 1);
+  buy.run('of-deleted-item', gid, null, 'Neem oil', 250, 100);
+  buy.run('standalone', gid, null, 'Gardener visit', 300, null);
+  assert.deepEqual(await migrate(env.DB, migrations), ['0005_drop_deleted_item_purchases.sql']);
+  assert.deepEqual(
+    db
+      .prepare('SELECT id FROM purchases ORDER BY id')
+      .all()
+      .map((r) => r.id),
+    ['of-kept-item', 'standalone'],
+  );
 });
