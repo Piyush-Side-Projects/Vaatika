@@ -28,6 +28,37 @@ export function validateRule(g: Garden, r: CareRule) {
   )
     throw Error('Invalid care rule');
 }
+/**
+ * Add one reminder per chosen plant with the same activity, product, interval and first date.
+ * Plants that already have a matching reminder are left alone; returns how many were added.
+ */
+export function addRules(
+  g: Garden,
+  plantIds: string[],
+  rule: Omit<CareRule, 'id' | 'plantId'>,
+  makeId: () => string = () => crypto.randomUUID(),
+): { garden: Garden; added: number; skipped: number } {
+  if (!plantIds.length) throw Error('Choose at least one plant');
+  const existing = g.careRules || [];
+  const fresh: CareRule[] = [];
+  let skipped = 0;
+  for (const plantId of new Set(plantIds)) {
+    const r: CareRule = { ...rule, id: makeId(), plantId };
+    validateRule(g, r);
+    if (
+      existing.some((x) => x.plantId === plantId && x.activity === r.activity && x.productId === r.productId)
+    )
+      skipped++;
+    else fresh.push(r);
+  }
+  if (!fresh.length)
+    throw Error(
+      plantIds.length === 1
+        ? 'This plant already has this reminder'
+        : 'All chosen plants already have this reminder',
+    );
+  return { garden: { ...g, careRules: [...existing, ...fresh] }, added: fresh.length, skipped };
+}
 export function inspection(p: Plant, date: string) {
   const month = Number(date.slice(5, 7));
   const season =
