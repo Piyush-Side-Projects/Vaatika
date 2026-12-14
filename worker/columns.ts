@@ -27,7 +27,19 @@ export const COLUMNS: Record<Table, readonly string[]> = {
     'died_on',
     'death_note',
   ],
-  inventory: ['id', 'garden_id', 'name', 'unit', 'quantity', 'category', 'expiry', 'low_stock'],
+  inventory: [
+    'id',
+    'garden_id',
+    'name',
+    'unit',
+    'quantity',
+    'category',
+    'expiry',
+    'low_stock',
+    'retired_on',
+    'retired_reason',
+    'retired_note',
+  ],
   purchases: [
     'id',
     'garden_id',
@@ -74,6 +86,7 @@ export const COLUMNS: Record<Table, readonly string[]> = {
     'reason',
     'recorded_on',
     'reference_id',
+    'note',
   ],
   plant_photos: ['id', 'garden_id', 'plant_id', 'object_path', 'taken_on'],
 };

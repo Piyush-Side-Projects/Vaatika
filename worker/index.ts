@@ -4,12 +4,14 @@ import type { Env } from './types.ts';
 import init from '../migrations/0001_init.sql';
 import photoFiles from '../migrations/0002_photo_files.sql';
 import deadPlantsUnits from '../migrations/0003_dead_plants_units.sql';
+import unifiedInventory from '../migrations/0004_unified_inventory.sql';
 
 // Add new migration files here as well as in ./migrations, in order.
 const MIGRATIONS = [
   { name: '0001_init.sql', sql: init },
   { name: '0002_photo_files.sql', sql: photoFiles },
   { name: '0003_dead_plants_units.sql', sql: deadPlantsUnits },
+  { name: '0004_unified_inventory.sql', sql: unifiedInventory },
 ];
 
 export default {

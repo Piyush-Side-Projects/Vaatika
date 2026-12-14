@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   BookOpen,
+  Calculator,
   CalendarCheck,
   LayoutGrid,
   Menu,
@@ -27,6 +28,7 @@ import { Planner } from './Planner';
 import { UnitsContext } from './ui/LengthField';
 import { GardenRecords } from './GardenRecords';
 import { Inventory } from './Inventory';
+import { Tools } from './Tools';
 
 type Route = { page: string; id?: string };
 const PAGES: { id: string; label: string; icon: LucideIcon; lede?: string }[] = [
@@ -55,7 +57,13 @@ const PAGES: { id: string; label: string; icon: LucideIcon; lede?: string }[] = 
     id: 'inventory',
     label: 'Inventory',
     icon: Package,
-    lede: 'Fertilizers, sprays, seeds, pots and tools: what you have, what you spent, and what is running low.',
+    lede: 'Everything you buy or own for the garden. Add a purchase once: the stock and the spending are recorded together.',
+  },
+  {
+    id: 'tools',
+    label: 'Calculators & seeds',
+    icon: Calculator,
+    lede: 'Dilution, pot volume and soil mix calculators, and a journal of seeds sown.',
   },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
@@ -365,7 +373,9 @@ function Ledger({ store, signOut }: { store: GardenStore; signOut?: () => void }
               <h1 className="page-title" style={{ marginBottom: 16 }}>
                 More
               </h1>
-              <div className="stack">{nav(['care', 'layout', 'growth', 'settings'], 'btn btn-quiet')}</div>
+              <div className="stack">
+                {nav(['care', 'layout', 'growth', 'tools', 'settings'], 'btn btn-quiet')}
+              </div>
             </>
           )}
           {page?.lede && (
@@ -387,6 +397,7 @@ function Ledger({ store, signOut }: { store: GardenStore; signOut?: () => void }
           {route.page === 'layout' && <Planner garden={g} save={save} openPlant={(id) => go('plants', id)} />}
           {route.page === 'growth' && <GardenRecords garden={g} save={save} />}
           {route.page === 'inventory' && <Inventory garden={g} save={save} />}
+          {route.page === 'tools' && <Tools garden={g} save={save} />}
           <CareDialog garden={g} request={care} onClose={() => setCare(null)} save={save} />
         </main>
         <nav className="tabbar" aria-label="Main">

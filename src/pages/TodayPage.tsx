@@ -91,7 +91,7 @@ export function TodayPage({
         <div className="stat">
           <span className="stat-label">Running low</span>
           <span className="stat-value">
-            {g.products.filter((p) => p.lowStock && p.quantity <= p.lowStock).length}
+            {g.products.filter((p) => !p.retiredOn && p.lowStock && p.quantity <= p.lowStock).length}
           </span>
         </div>
       </div>
