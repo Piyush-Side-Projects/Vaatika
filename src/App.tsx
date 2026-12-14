@@ -28,7 +28,7 @@ import { Planner } from './Planner';
 import { UnitsContext } from './ui/LengthField';
 import { GardenRecords } from './GardenRecords';
 import { Inventory } from './Inventory';
-import { Tools } from './Tools';
+import { Calculator as CalculatorPage } from './Calculator';
 
 type Route = { page: string; id?: string };
 const PAGES: { id: string; label: string; icon: LucideIcon; lede?: string }[] = [
@@ -61,9 +61,9 @@ const PAGES: { id: string; label: string; icon: LucideIcon; lede?: string }[] = 
   },
   {
     id: 'tools',
-    label: 'Calculators & seeds',
+    label: 'Calculator',
     icon: Calculator,
-    lede: 'Dilution, pot volume and soil mix calculators, and a journal of seeds sown.',
+    lede: 'Work out sprays, feeds, pot sizes and soil mixes before you pour or pot.',
   },
   { id: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
@@ -378,7 +378,7 @@ function Ledger({ store, signOut }: { store: GardenStore; signOut?: () => void }
               </div>
             </>
           )}
-          {page?.lede && (
+          {page?.lede && !(route.page === 'tools' && route.id) && (
             <div className="page-head">
               <div>
                 <p className="eyebrow">{settings.name}</p>
@@ -397,7 +397,9 @@ function Ledger({ store, signOut }: { store: GardenStore; signOut?: () => void }
           {route.page === 'layout' && <Planner garden={g} save={save} openPlant={(id) => go('plants', id)} />}
           {route.page === 'growth' && <GardenRecords garden={g} save={save} />}
           {route.page === 'inventory' && <Inventory garden={g} save={save} />}
-          {route.page === 'tools' && <Tools garden={g} save={save} />}
+          {route.page === 'tools' && (
+            <CalculatorPage garden={g} save={save} tool={route.id} open={(id) => go('tools', id)} />
+          )}
           <CareDialog garden={g} request={care} onClose={() => setCare(null)} save={save} />
         </main>
         <nav className="tabbar" aria-label="Main">

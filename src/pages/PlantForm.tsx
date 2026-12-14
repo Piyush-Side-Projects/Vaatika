@@ -336,11 +336,15 @@ export function PlantNameField({
   onChange,
   onPick,
   garden,
+  label: fieldLabel = 'Plant name',
+  required = true,
 }: {
   value: string;
   onChange: (v: string) => void;
   onPick: (s: Suggestion) => void;
   garden: Garden;
+  label?: string;
+  required?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -393,7 +397,7 @@ export function PlantNameField({
   return (
     <div className="combo">
       <label className="field-label" htmlFor={id}>
-        Plant name
+        {fieldLabel}
       </label>
       <p className="field-hint" id={`${id}-hint`}>
         Type in English or Hindi, e.g. “anaar”, “tulsi”, “bhindi”
@@ -407,7 +411,7 @@ export function PlantNameField({
           aria-autocomplete="list"
           aria-activedescendant={open && items[active] ? `${id}-${active}` : undefined}
           autoComplete="off"
-          required
+          required={required}
           maxLength={120}
           aria-describedby={`${id}-hint`}
           value={value}
