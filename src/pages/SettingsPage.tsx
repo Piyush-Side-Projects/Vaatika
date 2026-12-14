@@ -29,7 +29,7 @@ export function PlaceSearch({ onPick }: { onPick: (p: Place) => void }) {
       >
         <input
           aria-label="City or locality"
-          placeholder="City, e.g. Jaipur"
+          placeholder="City or locality"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           required
