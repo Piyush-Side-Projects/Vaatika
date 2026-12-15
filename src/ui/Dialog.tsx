@@ -26,9 +26,11 @@ export function Dialog({
     <dialog
       ref={ref}
       className={className}
-      onClose={onClose}
+      // React passes close/cancel up through parent components, so a dialog opened from inside
+      // another (a sheet) would close its parent too. React only to this dialog's own events.
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       aria-labelledby="dialog-title"
-      onCancel={onClose}
+      onCancel={(e) => e.target === e.currentTarget && onClose()}
     >
       {open && (
         <>

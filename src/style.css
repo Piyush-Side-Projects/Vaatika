@@ -1276,6 +1276,34 @@ select:disabled {
 .plant-photos figure {
   margin: 0;
   width: 120px;
+  position: relative;
+}
+.content .plant-photos .photo-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: none;
+  background: rgba(30, 24, 18, 0.62);
+  color: #fff;
+  cursor: pointer;
+}
+.content .plant-photos .photo-remove:hover {
+  background: var(--terracotta);
+}
+.photo-confirm {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 12px;
 }
 .plant-photos img {
   width: 100%;
