@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Camera, HeartCrack, Pencil, Plus, Sprout, Trash2 } from 'lucide-react';
+import { BookOpen, Camera, HeartCrack, Pencil, Plus, Sprout, Trash2, X } from 'lucide-react';
 import {
   amount,
   careBatches,
@@ -252,6 +252,7 @@ function PlantDetail({
   const alive = isAlive(p);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [photoToDelete, setPhotoToDelete] = useState<number | null>(null);
   const guide = p.catalogId ? catalogById.get(p.catalogId) : undefined;
   const date = today();
   const rules = (g.careRules || []).filter((r) => r.plantId === p.id);
@@ -311,6 +312,16 @@ function PlantDetail({
       setBusy(false);
     }
   };
+
+  const deletePhoto = (index: number) => {
+    save({
+      ...g,
+      plants: g.plants.map((x) =>
+        x.id === p.id ? { ...x, photos: (x.photos || []).filter((_, i) => i !== index) } : x,
+      ),
+    });
+  };
+  const pendingPhoto = photoToDelete != null ? p.photos?.[photoToDelete] : undefined;
 
   return (
     <article
@@ -576,6 +587,14 @@ function PlantDetail({
                   ) : (
                     <div className="avatar lg" />
                   )}
+                  <button
+                    type="button"
+                    className="photo-remove"
+                    aria-label={`Delete photo from ${longDate(a.date)}`}
+                    onClick={() => setPhotoToDelete(i)}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
                   <figcaption>{longDate(a.date)}</figcaption>
                 </figure>
               ))}
@@ -585,6 +604,31 @@ function PlantDetail({
           )}
         </section>
       </div>
+
+      <Dialog open={pendingPhoto != null} title="Delete this photo?" onClose={() => setPhotoToDelete(null)}>
+        <div className="dialog-body">
+          {pendingPhoto?.url && <img className="photo-confirm" src={pendingPhoto.url} alt="" />}
+          <p>
+            The photo of {p.name} from {pendingPhoto ? longDate(pendingPhoto.date) : ''} will be removed for
+            good. This cannot be undone.
+          </p>
+        </div>
+        <div className="dialog-foot">
+          <button type="button" className="btn-quiet" onClick={() => setPhotoToDelete(null)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={() => {
+              if (photoToDelete != null) deletePhoto(photoToDelete);
+              setPhotoToDelete(null);
+            }}
+          >
+            <Trash2 size={16} aria-hidden="true" /> Yes, delete
+          </button>
+        </div>
+      </Dialog>
 
       <Dialog open={confirmDelete} title={`Delete ${p.name}?`} onClose={() => setConfirmDelete(false)}>
         <div className="dialog-body">
